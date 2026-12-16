@@ -1,82 +1,114 @@
+// netlify/functions/send-notification.js
+// Envoie une notification push OneSignal — version sécurisée.
+//
+// AVANT : n'importe qui (même sans compte) pouvait appeler cette fonction et envoyer
+//         de faux messages push à n'importe quel utilisateur.
+// MAINTENANT : il faut être connecté (jeton Firebase vérifié), les textes sont limités,
+//         le lien doit rester sur ton site, et le nombre d'envois par minute est plafonné.
+//
+// Variables à définir dans Netlify > Site configuration > Environment variables :
+//   ONESIGNAL_API_KEY   (la "REST API Key" de OneSignal — NE JAMAIS la mettre dans le code)
+//   ONESIGNAL_APP_ID    (facultatif : sinon l'identifiant ci-dessous est utilisé)
 
-const ONESIGNAL_APP_ID = "598bd958-5b76-41b9-8d72-a84ffe1cf92b";
+const ONESIGNAL_APP_ID = process.env.ONESIGNAL_APP_ID || "598bd958-5b76-41b9-8d72-a84ffe1cf92b";
+const ONESIGNAL_API_KEY = process.env.ONESIGNAL_API_KEY || process.env.ONESIGNAL_REST_API_KEY;
+// Clé "Web API Key" Firebase : publique par nature (déjà visible dans ton site)
+const FIREBASE_API_KEY = process.env.FIREBASE_API_KEY || "AIzaSyBXDDwYx0FPnJBc6vkgLPzeIJk6hiEVMEw";
 
-exports.handler = async function (event) {
+const MAX_PER_MINUTE = 20;
+const hits = new Map(); // limitation simple (par instance de la fonction)
 
-    if (event.httpMethod !== "POST") {
-        return {
-            statusCode: 405,
-            body: JSON.stringify({ error: "Méthode non autorisée, utilise POST." })
-        };
-    }
+function reply(status, obj) {
+    return {
+        statusCode: status,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        body: JSON.stringify(obj)
+    };
+}
 
-    const REST_API_KEY = process.env.ONESIGNAL_REST_API_KEY;
-    if (!REST_API_KEY) {
-        console.error("ONESIGNAL_REST_API_KEY manquante dans les variables d'environnement Netlify.");
-        return {
-            statusCode: 500,
-            body: JSON.stringify({ error: "Configuration serveur incomplète (clé OneSignal manquante)." })
-        };
-    }
+function rateLimited(uid) {
+    const now = Date.now();
+    const list = (hits.get(uid) || []).filter(t => now - t < 60000);
+    if (list.length >= MAX_PER_MINUTE) { hits.set(uid, list); return true; }
+    list.push(now);
+    hits.set(uid, list);
+    if (hits.size > 5000) hits.clear();
+    return false;
+}
 
-    let payload;
+// Vérifie le jeton Firebase auprès de Google et renvoie l'uid réel de l'appelant
+async function verifyFirebaseToken(idToken) {
+    const res = await fetch(
+        "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + FIREBASE_API_KEY,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken })
+        }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const user = data.users && data.users[0];
+    return user && user.localId ? user.localId : null;
+}
+
+exports.handler = async (event) => {
+    if (event.httpMethod !== "POST") return reply(405, { error: "Méthode non autorisée" });
+    if (!ONESIGNAL_API_KEY) return reply(500, { error: "Configuration serveur incomplète" });
+    if ((event.body || "").length > 4000) return reply(413, { error: "Requête trop grande" });
+
+    // 1) L'appelant doit être un utilisateur connecté
+    const auth = event.headers.authorization || event.headers.Authorization || "";
+    const m = auth.match(/^Bearer (.+)$/);
+    if (!m) return reply(401, { error: "Connexion requise" });
+
+    let senderUid;
+    try { senderUid = await verifyFirebaseToken(m[1]); } catch (e) { senderUid = null; }
+    if (!senderUid) return reply(401, { error: "Jeton invalide" });
+
+    if (rateLimited(senderUid)) return reply(429, { error: "Trop de notifications, réessaie dans une minute" });
+
+    // 2) Validation des données
+    let body;
+    try { body = JSON.parse(event.body || "{}"); } catch (e) { return reply(400, { error: "JSON invalide" }); }
+
+    const receiverId = String(body.receiverId || "");
+    const title = String(body.title || "Code-Share").slice(0, 60);
+    const text = String(body.body || "").slice(0, 140);
+    let link = String(body.link || "/");
+
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(receiverId)) return reply(400, { error: "Destinataire invalide" });
+    if (receiverId === senderUid) return reply(200, { skipped: true });
+    if (!text) return reply(400, { error: "Message vide" });
+
+    // Le lien doit rester sur ton site (pas de javascript:, pas de site externe)
+    const site = process.env.URL || "https://" + (event.headers.host || "");
     try {
-        payload = JSON.parse(event.body || "{}");
-    } catch (e) {
-        return {
-            statusCode: 400,
-            body: JSON.stringify({ error: "Corps de requête JSON invalide." })
-        };
-    }
+        const u = new URL(link, site);
+        if (u.origin !== new URL(site).origin) link = "/";
+        else link = u.href;
+    } catch (e) { link = site; }
 
-    const { receiverId, title, body, link } = payload;
-    if (!receiverId || !body) {
-        return {
-            statusCode: 400,
-            body: JSON.stringify({ error: "receiverId et body sont obligatoires." })
-        };
-    }
-
+    // 3) Envoi via OneSignal
     try {
-        
-        const response = await fetch("https://api.onesignal.com/notifications", {
+        const res = await fetch("https://api.onesignal.com/notifications", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json; charset=utf-8",
-                "Authorization": "Key " + REST_API_KEY
+                "Content-Type": "application/json",
+                "Authorization": "Key " + ONESIGNAL_API_KEY
             },
             body: JSON.stringify({
                 app_id: ONESIGNAL_APP_ID,
-        
-                include_aliases: { external_id: [String(receiverId)] },
                 target_channel: "push",
-                headings: { en: title || "Code-Share", fr: title || "Code-Share" },
-                contents: { en: body, fr: body },
-                web_url: link
-                    ? (link.startsWith("http") ? link : "https://" + event.headers.host + link)
-                    : undefined
+                include_aliases: { external_id: [receiverId] },
+                headings: { en: title, fr: title },
+                contents: { en: text, fr: text },
+                url: link
             })
         });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            console.error("Erreur API OneSignal :", data);
-            return {
-                statusCode: response.status,
-                body: JSON.stringify({ error: "Échec de l'envoi OneSignal", details: data })
-            };
-        }
-
-        return {
-            statusCode: 200,
-            body: JSON.stringify({ success: true, result: data })
-        };
-    } catch (error) {
-        console.error("Erreur lors de l'appel à OneSignal :", error);
-        return {
-            statusCode: 500,
-            body: JSON.stringify({ error: "Erreur serveur lors de l'envoi." })
-        };
+        const data = await res.json().catch(() => ({}));
+        return reply(res.ok ? 200 : 502, res.ok ? { ok: true } : { error: "Envoi refusé", detail: data.errors || null });
+    } catch (e) {
+        return reply(502, { error: "Service de notification indisponible" });
     }
 };
