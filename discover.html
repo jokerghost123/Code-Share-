@@ -71,7 +71,7 @@ border-bottom: 1px solid rgba(245,168,0,0.15);
 display: flex;
 align-items: center;
 gap: 10px;
-cursor:none;
+cursor:pointer;
 }
 .nav-logo img {
 width: 40px;
@@ -101,7 +101,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.82rem;
 font-weight: 600;
-cursor: none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover, .nav-links a.active {
@@ -117,7 +117,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.8rem;
-cursor:none;
+cursor:pointer;
 border: 1px solid rgba(245,168,0,0.4);
 overflow: hidden;
 }
@@ -202,7 +202,7 @@ background: transparent;
 color: var(--gray);
 font-size: 0.8rem;
 font-weight: 600;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 display: flex;
 align-items: center;
@@ -252,7 +252,7 @@ font-weight: 700;
 font-size: 1rem;
 flex-shrink: 0;
 overflow: hidden;
-cursor: none;
+cursor:pointer;
 }
 .member-avatar img {
 width: 100%;
@@ -263,7 +263,7 @@ border-radius: 50%;
 .member-info {
 flex: 1;
 min-width: 0;
-cursor: none;
+cursor:pointer;
 }
 .member-name {
 font-weight: 700;
@@ -327,7 +327,7 @@ color: var(--black);
 font-family: sans-serif;
 font-weight: 700;
 font-size: 0.8rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 flex-shrink: 0;
 display: flex;
@@ -617,8 +617,8 @@ onAuthStateChanged(auth, async user => {
         myData = ud.exists() ? ud.data() : {};
         const navAv = document.getElementById("navAvatar");
 
-        if (myData.photoBase64) {
-            navAv.innerHTML = `<img src="${myData.photoBase64}" alt="Avatar" />`;
+        if (CS.photo(myData.photoBase64)) {
+            navAv.innerHTML = `<img src="${CS.photo(myData.photoBase64)}" alt="Avatar" />`;
         } else {
             navAv.textContent = (user.displayName || user.email).substring(0, 2).toUpperCase();
         }
@@ -630,7 +630,7 @@ onAuthStateChanged(auth, async user => {
 });
 
 function escapeHtml(text) {
-return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+return CS.esc(text);
 }
 
 async function loadMembers() {
@@ -644,7 +644,7 @@ id: d.id, ...d.data()
 allUsers.sort((a, b) => (b.points || 0) - (a.points || 0));
 renderMembers();
 } catch(e) {
-document.getElementById("memberContainer").innerHTML = '<div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-triangle-exclamation"></i></div><p>'+t("discover.error")+' '+e.message+'</p></div>';
+document.getElementById("memberContainer").innerHTML = '<div class="empty-state"><div class="empty-icon"><i class="fa-solid fa-triangle-exclamation"></i></div><p>'+t("discover.error")+' '+CS.esc(e.message)+'</p></div>';
 }
 }
 
@@ -675,23 +675,23 @@ return;
 
 container.innerHTML = '<div class="member-grid">' + users.map(u => {
 const name = u.firstName ? u.firstName+" "+u.lastName: u.username || t("discover.member");
-const avHtml = u.photoBase64 ? "<img src=\""+u.photoBase64+"\"/>": name.substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(u.photoBase64, name.substring(0, 2).toUpperCase());
 const isFollowing = myFollowing.includes(u.id);
 const roleTag = u.role === "mentor"
 ? '<span class="member-role-tag role-mentor"><i class="fa-solid fa-star"></i> '+t("discover.roleMentor")+'</span>': '<span class="member-role-tag role-apprenant"><i class="fa-solid fa-graduation-cap"></i> '+t("discover.roleLearner")+'</span>';
 return `<div class="member-card">
-<div class="member-avatar" onclick="window.location.href='user-profile.html?uid=${u.id}'">${avHtml}</div>
-<div class="member-info" onclick="window.location.href='user-profile.html?uid=${u.id}'">
+<div class="member-avatar" data-uid="${CS.esc(u.id)}" onclick="window.location.href='user-profile.html?uid='+encodeURIComponent(this.dataset.uid)">${avHtml}</div>
+<div class="member-info" data-uid="${CS.esc(u.id)}" onclick="window.location.href='user-profile.html?uid='+encodeURIComponent(this.dataset.uid)">
 <div class="member-name">${escapeHtml(name)}</div>
 <div class="member-username">@${escapeHtml(u.username || t("discover.defaultUsername"))}</div>
 <div class="member-bio">${escapeHtml(u.bio || t("discover.noBio"))}</div>
 <div class="member-meta">
 ${roleTag}
-<span class="member-pts"><i class="fa-solid fa-bolt"></i> ${u.points || 0} ${t("discover.pts")}</span>
-<span class="member-followers"><i class="fa-solid fa-users"></i> ${u.followers || 0} ${t("discover.followers")}</span>
+<span class="member-pts"><i class="fa-solid fa-bolt"></i> ${CS.num(u.points)} ${t("discover.pts")}</span>
+<span class="member-followers"><i class="fa-solid fa-users"></i> ${CS.num(u.followers)} ${t("discover.followers")}</span>
 </div>
 </div>
-<button class="btn-follow-small ${isFollowing?"following": ""}" onclick="toggleFollow('${u.id}',this)">
+<button class="btn-follow-small ${isFollowing?"following": ""}" data-uid="${CS.esc(u.id)}" onclick="toggleFollow(this.dataset.uid,this)">
 <i class="fa-solid ${isFollowing?"fa-user-check": "fa-user-plus"}"></i> ${isFollowing?t("discover.following"): t("discover.follow")}
 </button>
 </div>`;
@@ -737,6 +737,7 @@ showToast(t("discover.toast.followed"));
 try {
 await addDoc(collection(db, "users", targetId, "notifications"), {
 type: "follow",
+senderId: currentUser.uid,
 senderName: myData.username || currentUser.email.split("@")[0],
 senderPhoto: myData.photoBase64 || null,
 message: "s est abonné à ton profil",

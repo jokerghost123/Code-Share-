@@ -90,7 +90,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.82rem;
 font-weight: 600;
-cursor: none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover, .nav-links a.active {
@@ -106,7 +106,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.8rem;
-cursor:none;
+cursor:pointer;
 border: 2px solid rgba(245,168,0,0.4);
 overflow: hidden;
 }
@@ -382,7 +382,7 @@ background: var(--black);
 border: 1px solid rgba(255,255,255,0.06);
 border-radius: 10px;
 transition: all 0.2s;
-cursor: none;
+cursor:pointer;
 }
 .leader-item:hover {
 border-color: rgba(245,168,0,0.2);
@@ -847,7 +847,7 @@ name: "Légende", min: 3000, max: 99999
 ];
 
 function escapeHtml(text) {
-return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+return CS.esc(text);
 }
 
 function getLevel(pts) {
@@ -866,12 +866,12 @@ const pts = data.points || 0;
 
 
 const navAv = document.getElementById("navAvatar");
-if (data.photoBase64) navAv.innerHTML = "<img src=\""+data.photoBase64+"\"/>";
+if (CS.photo(data.photoBase64)) navAv.innerHTML = "<img src=\""+CS.photo(data.photoBase64)+"\"/>";
 else navAv.textContent = ((data.firstName || "")+(data.lastName || "")).substring(0, 2).toUpperCase() || "?";
 
 
 const myAv = document.getElementById("myAvatar");
-if (data.photoBase64) myAv.innerHTML = "<img src=\""+data.photoBase64+"\"/>";
+if (CS.photo(data.photoBase64)) myAv.innerHTML = "<img src=\""+CS.photo(data.photoBase64)+"\"/>";
 else myAv.textContent = ((data.firstName || "")+(data.lastName || "")).substring(0, 2).toUpperCase() || "?";
 
 document.getElementById("myName").textContent = (data.firstName || "")+" "+(data.lastName || "") || "Utilisateur";
@@ -966,16 +966,16 @@ const rankEmoji = {
 
 lb.innerHTML = users.map(u => {
 const name = escapeHtml(u.firstName ? u.firstName+" "+u.lastName: u.username || "Membre");
-const avHtml = u.photoBase64 ? "<img src=\""+u.photoBase64+"\"/>": name.substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(u.photoBase64, (u.firstName ? u.firstName+" "+u.lastName: u.username || "Membre").substring(0, 2).toUpperCase());
 const isMe = u.id === myUid;
 return `<div class="leader-item ${rankClass[u.rank] || ""}" style="${isMe?"border-color:rgba(245,168,0,0.5);background:rgba(245,168,0,0.08);": ""}">
 <div class="leader-rank">${rankEmoji[u.rank] || u.rank}</div>
 <div class="leader-avatar">${avHtml}</div>
 <div class="leader-info">
-<div class="leader-name"><a href=\"${isMe?'profile.html': 'user-profile.html?uid='+u.id}\" style=\"color:var(--white);text-decoration:none;\">@${escapeHtml(u.username) || name}</a> ${isMe?"(Toi)": ""}</div>
+<div class="leader-name"><a href=\"${isMe?'profile.html': 'user-profile.html?uid='+encodeURIComponent(u.id)}\" style=\"color:var(--white);text-decoration:none;\">@${escapeHtml(u.username) || name}</a> ${isMe?"(Toi)": ""}</div>
 <div class="leader-role">${u.role === "mentor"?'<i class="fa-solid fa-star"></i> Mentor': '<i class="fa-solid fa-graduation-cap"></i> Apprenant'} · Niveau ${getLevel(u.points || 0).name}</div>
 </div>
-<div class="leader-pts">${u.points || 0} pts</div>
+<div class="leader-pts">${CS.num(u.points)} pts</div>
 </div>`;
 }).join("");
 } catch(e) {

@@ -1,24 +1,24 @@
-//fichye sw.js rezeve selman pou zoulou ak Joker
-
+// sw.js — Service Worker de Code-Share (version sécurisée)
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDKWorker.js");
 
-const CACHE_NAME = 'code-share-v1';
+// Changer ce numéro force la suppression de l'ancien cache chez tous les utilisateurs
+const CACHE_NAME = 'code-share-v2';
 const STATIC_ASSETS = [
   '/index.html', '/login.html', '/signup.html', '/profile.html',
   '/community.html', '/tutorials.html', '/messages.html', '/forums.html',
-  '/reputation.html', '/notifications.html', '/search.html',
-  '/user-profile.html', '/manifest.json'
+  '/reputation.html', '/notifications.html', '/search.html', '/discover.html',
+  '/status.html', '/settings.html', '/user-profile.html', '/manifest.json'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS))
-      .catch(err => console.log('Cache error:', err))
+    caches.open(CACHE_NAME).then(cache =>
+      // Un fichier absent ne bloque plus toute l'installation
+      Promise.all(STATIC_ASSETS.map(url => cache.add(url).catch(() => null)))
+    )
   );
   self.skipWaiting();
 });
-
 
 self.addEventListener('activate', event => {
   event.waitUntil(
@@ -29,34 +29,32 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-
 self.addEventListener('fetch', event => {
-  if (
-    event.request.url.includes('firebase') ||
-    event.request.url.includes('googleapis') ||
-    event.request.url.includes('gstatic') ||
-    event.request.url.includes('netlify') ||
-    event.request.url.includes('onesignal') ||
-    !event.request.url.startsWith('http')
-  ) {
-    return;
-  }
+  const req = event.request;
+  const url = new URL(req.url);
+
+  // 1) On ne touche qu'aux requêtes GET de notre propre site.
+  //    Jamais les POST, ni Firebase / Google / OneSignal / les fonctions Netlify.
+  if (req.method !== 'GET') return;
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/.netlify/')) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then(response => {
-        if (response && response.status === 200) {
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, responseClone));
+        // 2) On ne met en cache que les réponses normales (pas d'erreurs, pas de redirections)
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
         }
         return response;
       })
-      .catch(() => {
-        return caches.match(event.request).then(cached => {
+      .catch(() =>
+        caches.match(req).then(cached => {
           if (cached) return cached;
-          if (event.request.mode === 'navigate') return caches.match('/index.html');
-        });
-      })
+          if (req.mode === 'navigate') return caches.match('/index.html');
+          return Response.error();
+        })
+      )
   );
 });
-

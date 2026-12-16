@@ -1,4 +1,39 @@
 
+/* ==== Code-Share : aides de sécurité (anti-XSS) =========================
+   Chargé avant tous les modules : window.CS est utilisable partout.
+   - CS.esc(x)      échappe le texte avant de le mettre dans innerHTML
+   - CS.photo(x)    renvoie la photo seulement si c'est une vraie image data:
+   - CS.avatar(p,f) <img> sécurisé, sinon les initiales (échappées)
+   - CS.link(x)     n'autorise que les liens internes au site
+   - CS.num(x)      force un nombre (évite l'injection via un champ "votes")
+======================================================================== */
+(function () {
+    var CS = window.CS = window.CS || {};
+    CS.esc = function (s) {
+        return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    };
+    CS.photo = function (p, max) {
+        max = max || 300000;
+        if (typeof p !== "string" || p.length > max) return "";
+        return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(p) ? p : "";
+    };
+    CS.avatar = function (photo, fallback) {
+        var p = CS.photo(photo);
+        return p ? '<img src="' + p + '" alt="" />' : CS.esc(fallback);
+    };
+    CS.link = function (l) {
+        try {
+            var u = new URL(String(l || ""), location.origin);
+            if (u.origin === location.origin) return u.pathname.replace(/^\//, "") + u.search + u.hash;
+        } catch (e) {}
+        return "";
+    };
+    CS.num = function (n) { n = Number(n); return isFinite(n) ? n : 0; };
+    CS.uid = function (u) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(u)) ? String(u) : ""; };
+})();
+
 (function () {
     function ensureContainer() {
         let c = document.getElementById("toast-container");
@@ -46,13 +81,13 @@
             overlay.className = "app-modal-overlay";
             const btnsHtml = actions.map((a, i) => `
                 <button class="app-sheet-btn ${a.danger ? "danger" : ""}" data-i="${i}">
-                    <i class="${a.icon || "fa-solid fa-circle"}"></i>
-                    <span>${a.label}</span>
+                    <i class="${CS.esc(a.icon || "fa-solid fa-circle")}"></i>
+                    <span>${CS.esc(a.label)}</span>
                 </button>
             `).join("");
             overlay.innerHTML = `
                 <div class="app-sheet-card">
-                    ${title ? `<div class="app-sheet-title">${title}</div>` : ""}
+                    ${title ? `<div class="app-sheet-title">${CS.esc(title)}</div>` : ""}
                     <div class="app-sheet-actions">${btnsHtml}</div>
                     <button class="app-sheet-btn cancel-sheet"><span>Annuler</span></button>
                 </div>

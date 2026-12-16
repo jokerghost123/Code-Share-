@@ -3,9 +3,19 @@
 <head>
     <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Code-Share — Recherche</ttitle 
+<title>Code-Share — Recherche</title>
+<script>
+(function() {
+try {
+if (localStorage.getItem('theme') === 'light')document.documentElement.setAttribute('data-theme', 'light');
+}catch(e) {}})();
+</script>
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+<link rel="stylesheet" href="shared-nav.css">
+<link rel="stylesheet" href="shared-ui.css">
+<link rel="stylesheet" href="shared-theme.css">
 
 <style>
 :root {
@@ -549,7 +559,7 @@ Trouve des membres, des posts, des tutoriels et des forums
 </p>
 <div class="big-search">
 <div class="big-search-wrap">
-<span></span>
+<span style="color:var(--gray);"><i class="fa-solid fa-magnifying-glass"></i></span>
 <input type="text" id="mainSearch" placeholder="Rechercher..." autofocus onkeydown="if(event.key==='Enter')doSearch()" />
 </div>
 <button class="btn-go" onclick="doSearch()">Rechercher</button>
@@ -565,7 +575,7 @@ Trouve des membres, des posts, des tutoriels et des forums
 
 <div class="main" id="mainContent">
 <div class="initial-state">
-<div class=""></div>
+<div class="initial-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
 <div class="initial-title">
 Que cherches-tu ?
 </div>
@@ -632,7 +642,7 @@ const navAv = document.getElementById("navAvatar");
 if (user) {
 try {
 const ud = await getDoc(doc(db, "users", user.uid));
-if (ud.exists() && ud.data().photoBase64) navAv.innerHTML = "<img src=\""+ud.data().photoBase64+"\"/>";
+if (ud.exists() && CS.photo(ud.data().photoBase64)) navAv.innerHTML = "<img src=\""+CS.photo(ud.data().photoBase64)+"\"/>";
 else navAv.textContent = (user.displayName || user.email).substring(0, 2).toUpperCase();
 } catch(e) {
 navAv.textContent = user.email.substring(0, 2).toUpperCase();
@@ -700,12 +710,12 @@ document.getElementById("cnt-tutorials").textContent = results.tutorials.length;
 
 renderResults(query_str);
 } catch(e) {
-document.getElementById("mainContent").innerHTML = "<div class=\"no-results\"><div class=\"no-results-icon\"></div><p>Erreur: "+e.message+"</p></div>";
+document.getElementById("mainContent").innerHTML = "<div class=\"no-results\"><div class=\"no-results-icon\"><i class=\"fa-solid fa-triangle-exclamation\"></i></div><p>Erreur: "+CS.esc(e.message)+"</p></div>";
 }
 };
 
 function escapeHtml(text) {
-return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+return CS.esc(text);
 }
 
 function highlight(text, query) {
@@ -720,7 +730,7 @@ const container = document.getElementById("mainContent");
 const total = results.members.length + results.posts.length + results.tutorials.length;
 
 if (total === 0) {
-container.innerHTML = `<div class="no-results"><div class="no-results-icon"></div><p>Aucun résultat pour "<strong>${escapeHtml(q)}</strong>"</p><p style="margin-top:8px;font-size:0.8rem;">Essaie d\'autres mots-clés</p></div>`;
+container.innerHTML = `<div class="no-results"><div class="no-results-icon"><i class="fa-regular fa-face-frown"></i></div><p>Aucun résultat pour "<strong>${escapeHtml(q)}</strong>"</p><p style="margin-top:8px;font-size:0.8rem;">Essaie d\'autres mots-clés</p></div>`;
 return;
 }
 
@@ -733,9 +743,9 @@ html += `<div class="results-section">
 <div class="member-list">`;
 results.members.forEach(u => {
 const name = u.firstName ? u.firstName+" "+u.lastName: u.username || "Membre";
-const avHtml = u.photoBase64 ? "<img src=\""+u.photoBase64+"\"/>": name.substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(u.photoBase64, name.substring(0, 2).toUpperCase());
 const langs = (u.languages || []).slice(0, 3).map(l => "<span class=\"member-tag\">"+escapeHtml(l)+"</span>").join("");
-html += `<div class="member-card" onclick="window.location.href='profile.html'">
+html += `<div class="member-card" data-uid="${CS.esc(u.id)}" onclick="window.location.href='user-profile.html?uid='+encodeURIComponent(this.dataset.uid)">
 <div class="member-avatar">${avHtml}</div>
 <div class="member-info">
 <div class="member-name">${highlight(name, q)}</div>
@@ -744,9 +754,9 @@ html += `<div class="member-card" onclick="window.location.href='profile.html'">
 <div class="member-tags">${langs}</div>
 </div>
 <div style="text-align:right;flex-shrink:0;">
-<div class="member-pts">${u.points || 0} pts</div>
-<div class="member-role">${u.role === "mentor"?"⭐ Mentor": "🎓 Apprenant"}</div>
-${currentUser ? `<button class="btn-msg" onclick="event.stopPropagation();window.location.href='messages.html'">💬</button>` : ""}
+<div class="member-pts">${CS.num(u.points)} pts</div>
+<div class="member-role">${u.role === "mentor"?'<i class="fa-solid fa-star"></i> Mentor': '<i class="fa-solid fa-graduation-cap"></i> Apprenant'}</div>
+${currentUser ? `<button class="btn-msg" onclick="event.stopPropagation();window.location.href='messages.html'"><i class="fa-solid fa-comment"></i></button>` : ""}
 </div>
 </div>`;
 });
@@ -768,7 +778,7 @@ html += `<div class="results-section">
 <div class="post-list">`;
 results.posts.forEach(p => {
 html += `<div class="post-result" onclick="window.location.href='community.html'">
-<div class="post-vote">❤️ ${p.votes || 0}</div>
+<div class="post-vote"><i class="fa-solid fa-heart"></i> ${CS.num(p.votes)}</div>
 <div class="post-body">
 <div class="post-meta">
 <span class="post-badge ${bMap[p.type] || "badge-q"}">${lMap[p.type] || "POST"}</span>
@@ -788,7 +798,7 @@ html += `<div class="results-section">
 <div class="post-list">`;
 results.tutorials.forEach(p => {
 html += `<div class="post-result" onclick="window.location.href='tutorials.html'">
-<div class="post-vote">❤️ ${p.votes || 0}</div>
+<div class="post-vote"><i class="fa-solid fa-heart"></i> ${CS.num(p.votes)}</div>
 <div class="post-body">
 <div class="post-meta">
 <span class="post-badge badge-t">TUTORIEL</span>
@@ -802,7 +812,7 @@ html += `<div class="post-result" onclick="window.location.href='tutorials.html'
 html += "</div></div>";
 }
 
-container.innerHTML = html || `<div class="no-results"><div class="no-results-icon"></div><p>Aucun résultat dans cette catégorie.</p></div>`;
+container.innerHTML = html || `<div class="no-results"><div class="no-results-icon"><i class="fa-regular fa-face-frown"></i></div><p>Aucun résultat dans cette catégorie.</p></div>`;
 }
 
 window.filterTab = function(tab, el) {
@@ -815,12 +825,6 @@ if (q) renderResults(q);
 </script>
 
 <script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js')
-    .then(reg => console.log('Service Worker enregistré:', reg.scope))
-    .catch(err => console.log('Erreur Service Worker:', err));
-}
-</script><script>
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js')
     .then(reg => console.log('Service Worker enregistré:', reg.scope))

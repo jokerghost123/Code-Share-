@@ -90,7 +90,7 @@ border-bottom: 1px solid rgba(245,168,0,0.15);
 display: flex;
 align-items: center;
 gap: 10px;
-cursor: none;
+cursor:pointer;
 }
 .nav-logo img {
 width: 40px;
@@ -120,7 +120,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.82rem;
 font-weight: 600;
-cursor: none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover, .nav-links a.active {
@@ -147,7 +147,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.8rem;
-cursor: none;
+cursor:pointer;
 border: 1px solid rgba(245,168,0,0.4);
 overflow: hidden;
 flex-shrink: 0;
@@ -168,7 +168,7 @@ border-radius: 6px;
 font-family: sans-serif;
 font-weight: 600;
 font-size: 0.88rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 }
 .btn-outline:hover {
@@ -184,7 +184,7 @@ border-radius: 6px;
 font-family: sans-serif;
 font-weight: 600;
 font-size: 0.88rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 }
 .btn-solid:hover {
@@ -273,7 +273,7 @@ border-radius: 8px;
 font-family: sans-serif;
 font-weight: 700;
 font-size: 1rem;
-cursor: none;
+cursor:pointer;
 transition: all 0.25s;
 }
 .btn-primary:hover {
@@ -288,7 +288,7 @@ border-radius: 8px;
 font-family: sans-serif;
 font-weight: 700;
 font-size: 1rem;
-cursor:none;
+cursor:pointer;
 border:none;
 transition: all 0.25s;
 }
@@ -407,7 +407,7 @@ padding: 30px;
 transition: all 0.3s;
 position: relative;
 overflow: hidden;
-cursor: none;
+cursor:pointer;
 }
 .feature-card::before {
 content: "";
@@ -552,7 +552,7 @@ border-radius: 50%;
 display: flex;
 align-items: center;
 justify-content: center;
-cursor:none;
+cursor:pointer;
 color:var(--white);
 font-size: 1.05rem;
 transition: all 0.2s;
@@ -1161,7 +1161,7 @@ getAuth, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import "./onesignal-config.js";
 import {
-getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, orderBy, onSnapshot, writeBatch
+getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, orderBy, onSnapshot, writeBatch, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const app = getApps().length ? getApp() : initializeApp({
@@ -1210,8 +1210,8 @@ onAuthStateChanged(auth, async (user) => {
     
     const navAvatar = document.getElementById("navAvatar");
     if (navAvatar) {
-        if (myData.photoBase64) {
-            navAvatar.innerHTML = `<img src="${myData.photoBase64}" alt="Avatar" />`;
+        if (CS.photo(myData.photoBase64)) {
+            navAvatar.innerHTML = `<img src="${CS.photo(myData.photoBase64)}" alt="Avatar" />`;
         } else {
             const displayName = user.displayName || user.email || "?";
             const initials = displayName.substring(0, 2).toUpperCase();
@@ -1230,10 +1230,9 @@ onAuthStateChanged(auth, async (user) => {
 // telechaje a 
 async function loadStats() {
 try {
-const u = await getDocs(collection(db, "users"));
-const p = await getDocs(collection(db, "posts"));
-const uc = u.size;
-const pc = p.size;
+// getCountFromServer : compte sans télécharger tous les documents (moins de lectures)
+const uc = (await getCountFromServer(collection(db, "users"))).data().count;
+const pc = (await getCountFromServer(collection(db, "posts"))).data().count;
 const statMembersEl = document.getElementById("statMembers");
 const statPostsEl = document.getElementById("statPosts");
 if (statMembersEl) statMembersEl.textContent = uc > 999 ? (uc/1000).toFixed(1)+"K+": uc+"+";
@@ -1315,10 +1314,10 @@ list.innerHTML = recent.map(n => {
 const info = iconMap[n.type] || { icon: "fa-solid fa-bell", cls: "vote" };
 const date = n.createdAt?.toDate ? timeAgo(n.createdAt.toDate()):
 n.createdAt?.seconds ? timeAgo(new Date(n.createdAt.seconds*1000)): "récemment";
-return `<div class="notif-drop-item ${n.read?"": "unread"}" onclick="openNotif('${n.id}','${n.type}','${n.link || ""}')">
+return `<div class="notif-drop-item ${n.read?"": "unread"}" data-nid="${CS.esc(n.id)}" data-ntype="${CS.esc(n.type || "")}" data-nlink="${CS.esc(CS.link(n.link))}">
 <div class="notif-drop-icon ${info.cls}"><i class="${info.icon}"></i></div>
 <div class="notif-drop-text">
-<div class="notif-drop-msg"><strong>@${n.senderName || "Code-Share"}</strong> ${n.message || "a interagi avec toi"}</div>
+<div class="notif-drop-msg"><strong>@${CS.esc(n.senderName || "Code-Share")}</strong> ${CS.esc(n.message || "a interagi avec toi")}</div>
 <div class="notif-drop-time"><i class="fa-regular fa-clock"></i> ${date}</div>
 </div>
 </div>`;
@@ -1333,11 +1332,18 @@ read: true
 });
 } catch(e) {}
 toggleNotifDropdown();
-if (link && link !== "undefined") window.location.href = link;
+const safeLink = CS.link(link);
+if (safeLink) window.location.href = safeLink;
 else if (type === "message") window.location.href = "messages.html";
 else if (type === "badge") window.location.href = "reputation.html";
 else window.location.href = "notifications.html";
 };
+
+// Clic sur une notification (data-attributes : aucun texte injecté dans onclick)
+document.getElementById("notifDropList")?.addEventListener("click", e => {
+const it = e.target.closest(".notif-drop-item");
+if (it) openNotif(it.dataset.nid, it.dataset.ntype, it.dataset.nlink);
+});
 
 window.markAllRead = async function() {
 if (!currentUser) return;
@@ -1421,8 +1427,8 @@ localStorage.setItem("cs_last_reminder", now.getTime().toString());
 if (Notification.permission === "granted") {
 new Notification(msg.title, {
 body: msg.msg,
-icon: "icons/icon-192.png",
-badge: "icons/icon-72.png",
+icon: "icon-192.png",
+badge: "icon-72.png",
 vibrate: [200, 100, 200]
 });
 }

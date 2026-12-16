@@ -41,7 +41,6 @@ export async function initFCM(userId) {
         return;
     }
 
-    .
     if (Notification.permission === 'default') {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
