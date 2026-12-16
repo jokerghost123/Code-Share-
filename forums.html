@@ -66,7 +66,7 @@ border-bottom: 1px solid rgba(245,168,0,0.15);
 display: flex;
 align-items: center;
 gap: 10px;
-cursor:none;
+cursor:pointer;
 }
 .nav-logo img {
 width: 40px;
@@ -96,7 +96,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.82rem;
 font-weight: 600;
-cursor:none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover, .nav-links a.active {
@@ -117,7 +117,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.8rem;
-cursor:none;
+cursor:pointer;
 border: 1px solid rgba(245,168,0,0.4);
 overflow: hidden;
 }
@@ -200,7 +200,7 @@ color:#E2E5E7;
 border: none;
 border-radius: 10px;
 font-weight: 700;
-cursor: none;
+cursor:pointer;
 font-size: 0.85rem;
 height: 44px;
 white-space: nowrap;
@@ -232,7 +232,7 @@ background: var(--black);
 border:none;
 border-radius: 14px;
 padding: 20px;
-cursor: none;
+cursor:pointer;
 transition: all 0.25s;
 position: relative;
 overflow: hidden;
@@ -336,7 +336,7 @@ border-radius: 8px;
 font-family:sans-serif;
 font-weight: 600;
 font-size: 0.82rem;
-cursor:none;
+cursor:pointer;
 margin-bottom: 18px;
 transition: all 0.2s;
 }
@@ -402,7 +402,7 @@ border-radius: 8px;
 font-family: sans-serif;
 font-weight: 700;
 font-size: 0.82rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 }
 .btn-new-topic:hover {
@@ -421,7 +421,7 @@ padding: 14px 16px;
 background: var(--card);
 border: 1px solid rgba(255,255,255,0.07);
 border-radius: 10px;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 }
 .topic-item:hover {
@@ -442,7 +442,7 @@ border-radius: 5px;
 border: 1px solid rgba(255,255,255,0.1);
 background: transparent;
 color: var(--white);
-cursor: none;
+cursor:pointer;
 font-size: 0.8rem;
 display: flex;
 align-items: center;
@@ -581,7 +581,7 @@ border-radius: 8px;
 border: 1.5px solid rgba(255,255,255,0.1);
 background: transparent;
 color: var(--gray);
-cursor:none;
+cursor:pointer;
 font-size: 0.82rem;
 transition: all 0.2s;
 display: flex;
@@ -686,7 +686,7 @@ background: transparent;
 border: none;
 color: var(--gray);
 font-size: 0.78rem;
-cursor:none;
+cursor:pointer;
 display: flex;
 align-items: center;
 gap: 4px;
@@ -767,7 +767,7 @@ border-radius: 8px;
 font-family: "Orbitron",monospace;
 font-weight: 700;
 font-size: 0.82rem;
-cursor: none;
+cursor:pointer;
 transition: all 0.2s;
 }
 .btn-submit-reply:hover {
@@ -832,7 +832,7 @@ background: transparent;
 border: none;
 color: var(--gray);
 font-size: 1.2rem;
-cursor: none;
+cursor:pointer;
 }
 .modal-label {
 display: block;
@@ -1218,6 +1218,7 @@ onAuthStateChanged(auth, async user => {
             const ud = await getDoc(doc(db, "users", user.uid));
             myData = ud.exists() ? ud.data() : {};
 
+            myData.photoBase64 = CS.photo(myData.photoBase64) || null;
             if (myData.photoBase64) {
                 navAv.innerHTML = `<img src="${myData.photoBase64}" alt="Avatar" />`;
             } else {
@@ -1333,28 +1334,28 @@ tutorial: "TUTORIEL",
 discussion: "DISCUSSION"
 };
 const topics = snap.docs.map(d => ({
-id: d.id, ...d.data()}));
+id: d.id, ...d.data()})).filter(x => CS.uid(x.id));
 
 listEl.innerHTML = "<div class=\"topic-list\">" + topics.map(t => {
 const date = t.createdAt?.toDate ? timeAgo(t.createdAt.toDate()): "récemment";
-const voted = (t.votedBy || []).includes(currentUser?.uid);
+const voted = Array.isArray(t.votedBy) && t.votedBy.includes(currentUser?.uid);
 return `<div class="topic-item" onclick="openTopic('${t.id}')">
 <div class="vote-col">
 <button class="vote-btn ${voted?"voted": ""}" onclick="event.stopPropagation();voteTopic('${t.id}',this)">▲</button>
-<span class="vote-count" id="tv-${t.id}">${t.votes || 0}</span>
+<span class="vote-count" id="tv-${t.id}">${CS.num(t.votes)}</span>
 <button class="vote-btn">▼</button>
 </div>
 <div class="topic-body">
 <div class="topic-meta">
 <span class="t-badge ${bMap[t.type] || "tb-q"}">${lMap[t.type] || "QUESTION"}</span>
-<span class="topic-author">par <a href="user-profile.html?uid=${t.userId}" onclick="event.stopPropagation()">@${t.username || "anonyme"}</a></span>
+<span class="topic-author">par <a href="user-profile.html?uid=${CS.uid(t.userId)}" onclick="event.stopPropagation()">@${CS.esc(t.username || "anonyme")}</a></span>
 <span class="topic-time">${date}</span>
 </div>
-<div class="topic-title">${t.title}</div>
-<div class="topic-excerpt">${t.content}</div>
+<div class="topic-title">${CS.esc(t.title)}</div>
+<div class="topic-excerpt">${CS.esc(t.content)}</div>
 <div class="topic-foot">
-<span class="topic-stat"><i class="fa-solid fa-heart"></i> ${t.votes || 0}</span>
-<span class="topic-stat"><i class="fa-solid fa-comment"></i> ${t.comments || 0} réponse${(t.comments || 0) > 1?"s": ""}</span>
+<span class="topic-stat"><i class="fa-solid fa-heart"></i> ${CS.num(t.votes)}</span>
+<span class="topic-stat"><i class="fa-solid fa-comment"></i> ${CS.num(t.comments)} réponse${CS.num(t.comments) > 1?"s": ""}</span>
 <span class="topic-click-hint"><i class="fa-solid fa-comments"></i> Discuter</span>
 </div>
 </div>
@@ -1408,11 +1409,11 @@ question: "QUESTION",
 tutorial: "TUTORIEL",
 discussion: "DISCUSSION"
 };
-const voted = (t.votedBy || []).includes(currentUser?.uid);
+const voted = Array.isArray(t.votedBy) && t.votedBy.includes(currentUser?.uid);
 
 let myAvHtml = "?";
 if (currentUser) {
-if (myData.photoBase64) myAvHtml = "<img src=\""+myData.photoBase64+"\"/>";
+if (CS.photo(myData.photoBase64)) myAvHtml = "<img src=\""+CS.photo(myData.photoBase64)+"\"/>";
 else myAvHtml = (currentUser.displayName || currentUser.email || "?").substring(0, 2).toUpperCase();
 }
 
@@ -1420,21 +1421,21 @@ container.innerHTML = `
 <div class="topic-detail-header">
 <div class="topic-detail-meta">
 <span class="t-badge ${bMap[t.type] || "tb-q"}">${lMap[t.type] || "QUESTION"}</span>
-<span style="font-size:0.78rem;color:var(--gray);">par <a href="user-profile.html?uid=${t.userId}" style="color:var(--blue);text-decoration:none;font-weight:700;">@${t.username || "anonyme"}</a></span>
+<span style="font-size:0.78rem;color:var(--gray);">par <a href="user-profile.html?uid=${CS.uid(t.userId)}" style="color:var(--blue);text-decoration:none;font-weight:700;">@${CS.esc(t.username || "anonyme")}</a></span>
 <span style="font-size:0.7rem;color:rgba(136,146,164,0.5);">${date}</span>
 </div>
-<div class="topic-detail-title">${t.title}</div>
-<div class="topic-detail-content">${t.content}</div>
+<div class="topic-detail-title">${CS.esc(t.title)}</div>
+<div class="topic-detail-content">${escapeHtml(t.content)}</div>
 <div class="topic-detail-footer">
 <button class="vote-big-btn ${voted?"voted": ""}" id="topicVoteBtn" onclick="voteTopic('${topicId}',this)">
 <i class="fa-solid fa-heart"></i> J'aime
 </button>
-<span class="vote-big-count" id="topicVoteCount">${t.votes || 0}</span>
-<span style="font-size:0.78rem;color:var(--gray);"><i class="fa-solid fa-comment"></i> <span id="replyCountLabel">${t.comments || 0}</span> réponse${(t.comments || 0) > 1?"s": ""}</span>
+<span class="vote-big-count" id="topicVoteCount">${CS.num(t.votes)}</span>
+<span style="font-size:0.78rem;color:var(--gray);"><i class="fa-solid fa-comment"></i> <span id="replyCountLabel">${CS.num(t.comments)}</span> réponse${CS.num(t.comments) > 1?"s": ""}</span>
 </div>
 </div>
 
-<div class="replies-title">// RÉPONSES (<span id="replyCountBadge">${t.comments || 0}</span>)</div>
+<div class="replies-title">// RÉPONSES (<span id="replyCountBadge">${CS.num(t.comments)}</span>)</div>
 <div class="reply-list" id="replyList"></div>
 
 ${currentUser ? `
@@ -1455,7 +1456,7 @@ ${currentUser ? `
 loadReplies(topicId);
 
 } catch(e) {
-container.innerHTML = "<div class=\"empty-msg\">Erreur: "+e.message+"</div>";
+container.innerHTML = "<div class=\"empty-msg\">Erreur de chargement.</div>";
 }
 };
 
@@ -1481,8 +1482,9 @@ list.innerHTML = "";
 snap.docs.forEach(d => {
 const r = d.data();
 const date = r.createdAt?.toDate ? timeAgo(r.createdAt.toDate()): "récemment";
-const avHtml = r.photoBase64 ? "<img src=\""+r.photoBase64+"\"/>": (r.username || "?").substring(0, 2).toUpperCase();
-const voted = (r.votedBy || []).includes(currentUser?.uid);
+const avHtml = CS.avatar(r.photoBase64, String(r.username || "?").substring(0, 2).toUpperCase());
+const voted = Array.isArray(r.votedBy) && r.votedBy.includes(currentUser?.uid);
+if (!CS.uid(d.id)) return;
 
 const item = document.createElement("div");
 item.className = "reply-item";
@@ -1490,14 +1492,14 @@ item.innerHTML = `
 <div class="reply-avatar">${avHtml}</div>
 <div class="reply-bubble">
 <div class="reply-head">
-<a class="reply-author" href="user-profile.html?uid=${r.userId}">@${r.username || "anonyme"}</a>
+<a class="reply-author" href="user-profile.html?uid=${CS.uid(r.userId)}">@${CS.esc(r.username || "anonyme")}</a>
 <span class="reply-role">${r.role === "mentor"?'<i class="fa-solid fa-star"></i> Mentor': '<i class="fa-solid fa-graduation-cap"></i> Apprenant'}</span>
 <span class="reply-time">${date}</span>
 </div>
 <div class="reply-text">${escapeHtml(r.text)}</div>
 <div class="reply-foot">
 <button class="reply-like-btn ${voted?"voted": ""}" onclick="voteReply('${d.id}','${topicId}',this)">
-<i class="fa-solid fa-heart"></i> <span>${r.votes || 0}</span>
+<i class="fa-solid fa-heart"></i> <span>${CS.num(r.votes)}</span>
 </button>
 </div>
 </div>`;
@@ -1512,7 +1514,7 @@ if (!currentUser) {
 window.location.href = "login.html"; return;
 }
 const textarea = document.getElementById("replyTextarea");
-const text = textarea?.value.trim();
+const text = (textarea?.value || "").trim().slice(0, 5000);
 if (!text) {
 alert("Écris ta réponse !"); return;
 }
@@ -1525,8 +1527,8 @@ await addDoc(collection(db, "forums", activeForumId, "topics", topicId, "replies
 text,
 username: myData.username || currentUser.email.split("@")[0],
 userId: currentUser.uid,
-photoBase64: myData.photoBase64 || null,
-role: myData.role || "apprenant",
+photoBase64: CS.photo(myData.photoBase64) || null,
+role: myData.role === "mentor" ? "mentor" : "apprenant",
 votes: 0,
 votedBy: [],
 createdAt: serverTimestamp()
@@ -1548,14 +1550,14 @@ const td = await getDoc(doc(db, "forums", activeForumId, "topics", topicId));
 if (td.exists() && td.data().userId !== currentUser.uid) {
 await addDoc(collection(db, "users", td.data().userId, "notifications"), {
 type: "comment", senderName: myData.username || currentUser.email.split("@")[0],
-senderPhoto: myData.photoBase64 || null, message: "a répondu à ton sujet",
-postTitle: td.data().title, link: "forums.html", read: false, createdAt: new Date()
+senderPhoto: CS.photo(myData.photoBase64) || null, message: "a répondu à ton sujet",
+postTitle: String(td.data().title || "").slice(0, 100), link: "forums.html", read: false, createdAt: new Date()
 });
 
 sendOneSignalNotification(
 td.data().userId,
 myData.username || currentUser.email.split("@")[0],
-"a répondu à ton sujet : " + td.data().title,
+"a répondu à ton sujet : " + String(td.data().title || "").slice(0, 100),
 "forums.html"
 );
 }
@@ -1565,7 +1567,7 @@ textarea.value = "";
 btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Publier la réponse';
 } catch(e) {
 btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Publier la réponse';
-alert("Erreur: "+e.message);
+alert("Erreur : impossible de publier la réponse.");
 }
 };
 
@@ -1616,9 +1618,10 @@ window.submitTopic = async function() {
 if (!currentUser) {
 window.location.href = "login.html"; return;
 }
-const title = document.getElementById("topicTitle").value.trim();
-const content = document.getElementById("topicContent").value.trim();
-const type = document.getElementById("topicType").value;
+const title = document.getElementById("topicTitle").value.trim().slice(0, 150);
+const content = document.getElementById("topicContent").value.trim().slice(0, 10000);
+let type = document.getElementById("topicType").value;
+if (!["question", "tutorial", "discussion"].includes(type)) type = "question";
 const btn = document.getElementById("submitTopicBtn");
 if (!title||!content) {
 alert("Remplis le titre et le contenu."); return;
@@ -1645,7 +1648,7 @@ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> P
 closeModal();
 } catch(e) {
 btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Publier';
-alert("Erreur: "+e.message);
+alert("Erreur : impossible de publier.");
 }
 };
 
@@ -1657,7 +1660,7 @@ window.location.href = "login.html"; return;
 window.closeModal = () => document.getElementById("topicModal").classList.remove("open");
 
 function escapeHtml(t) {
-return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>");
+return CS.esc(t).replace(/\n/g, "<br/>");
 }
 
 function timeAgo(date) {

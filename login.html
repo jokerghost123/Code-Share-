@@ -432,6 +432,7 @@ padding: 24px 18px;
 }
 </style>
 <link rel="stylesheet" href="shared-theme.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
 <body>
 <div class="glow"></div>
@@ -468,7 +469,7 @@ Connecte-toi pour acceder a ta communaute
 <div class="input-wrapper">
 <span class="input-icon"></span>
 <input type="password" id="password" placeholder="••••••••" />
-<span class="toggle-pwd" id="eyeIcon" onclick="togglePwd()"></span>
+<span class="toggle-pwd" id="eyeIcon" onclick="togglePwd()"><i class="fa-solid fa-eye"></i></span>
 </div>
 </div>
 <div class="form-options">
@@ -561,12 +562,13 @@ showAlert("error", "Remplis tous les champs."); return;
 btn.disabled = true; btn.textContent = "Connexion...";
 try {
 const cred = await signInWithEmailAndPassword(auth, email, password);
-showAlert("success", " Connexion reussie ! Redirection...");
+showAlert("success", "Connexion reussie ! Redirection...");
 
 
 addDoc(collection(db, "users", cred.user.uid, "notifications"), {
 type: "security",
 senderName: "Sécurité Code-Share",
+senderId: cred.user.uid,
 message: `Nouvelle connexion détectée depuis ${guessDevice()}, le ${new Date().toLocaleString("fr-FR")}. Si ce n'était pas vous, changez votre mot de passe immédiatement.`,
 link: "profile.html",
 read: false,
@@ -579,7 +581,7 @@ btn.disabled = false; btn.textContent = "SE CONNECTER →";
 if (err.code === "auth/user-not-found" || err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
 showAlert("error", " Email ou mot de passe incorrect.");
 } else {
-showAlert("error", " Erreur : "+err.message);
+showAlert("error", err.code === "auth/too-many-requests" ? "Trop de tentatives. Reessaie dans quelques minutes." : (err.code === "auth/network-request-failed" ? "Probleme de connexion internet." : "Connexion impossible. Reessaie."));
 }
 }
 };
@@ -621,7 +623,7 @@ showModalAlert("success", " Si un compte existe avec cet email, un lien de réin
 } else if (err.code === "auth/too-many-requests") {
 showModalAlert("error", " Trop de tentatives. Reessaie dans quelques minutes.");
 } else {
-showModalAlert("error", " Erreur : "+err.message);
+showModalAlert("error", "Envoi impossible. Reessaie plus tard.");
 }
 }
 };
@@ -663,7 +665,7 @@ const input = document.getElementById("password");
 const icon = document.getElementById("eyeIcon");
 pwdVisible = !pwdVisible;
 input.type = pwdVisible ? "text": "password";
-icon.textContent = pwdVisible ? "👁": "👁️";
+icon.innerHTML = pwdVisible ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
 }
 
 document.addEventListener("keydown", e => {

@@ -76,7 +76,7 @@ display: flex;
 align-items: center;
 gap: 10px;
 text-decoration: none;
-cursor:none;
+cursor:pointer;
 }
 .logo-text {
 font-family: "Orbitron",monospace;
@@ -100,7 +100,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.82rem;
 font-weight: 600;
-cursor: none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover {
@@ -116,7 +116,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.8rem;
-cursor: none;
+cursor:pointer;
 border: 1px solid rgba(245,168,0,0.4);
 overflow: hidden;
 }
@@ -189,7 +189,7 @@ justify-content: space-between;
 gap: 12px;
 padding: 16px 18px;
 border-bottom: 1px solid rgba(255,255,255,0.05);
-cursor:none;
+cursor:pointer;
 transition: background 0.15s;
 }
 .settings-row:last-child {
@@ -293,7 +293,7 @@ font-weight: 700;
 font-size: 0.75rem;
 padding: 7px 12px;
 border-radius: 7px;
-cursor: none;
+cursor:pointer;
 transition: all 0.15s;
 }
 .lang-btn:hover {
@@ -343,7 +343,7 @@ border-radius: 8px;
 font-family: "Orbitron",monospace;
 font-weight: 700;
 font-size: 0.82rem;
-cursor: none;
+cursor:pointer;
 margin-top: 4px;
 }
 .btn-save-pwd:disabled {
@@ -422,7 +422,7 @@ border-radius: 8px;
 font-family: "Orbitron",monospace;
 font-weight: 700;
 font-size: 0.82rem;
-cursor: none;
+cursor:pointer;
 margin-top: 4px;
 }
 .btn-delete-account:disabled {
@@ -796,8 +796,8 @@ initOneSignal(user.uid);
         const ud = await getDoc(doc(db, "users", user.uid));
         const data = ud.exists() ? ud.data() : {};
 
-        if (data.photoBase64) {
-            navAv.innerHTML = `<img src="${data.photoBase64}" alt="Avatar" />`;
+        if (CS.photo(data.photoBase64)) {
+            navAv.innerHTML = `<img src="${CS.photo(data.photoBase64)}" alt="Avatar" />`;
         } else {
             const displayName = user.displayName || user.email || "?";
             navAv.textContent = displayName.substring(0, 2).toUpperCase();
@@ -857,7 +857,7 @@ showPwdAlert("error", t("msg.pwd.wrongPassword"));
 } else if (e.code === "auth/too-many-requests") {
 showPwdAlert("error", t("msg.pwd.tooMany"));
 } else {
-showPwdAlert("error", t("msg.pwd.error") + " " + e.message);
+showPwdAlert("error", t("msg.pwd.error"));
 }
 } finally {
 btn.disabled = false;
@@ -913,6 +913,7 @@ const uid = currentUser.uid;
 
 await deleteUserContent(uid, "posts");
 await deleteUserContent(uid, "statuses");
+await deleteUserContent(uid, "statusPosts");
 
 const notifSnap = await getDocs(collection(db, "users", uid, "notifications"));
 const notifBatch = writeBatch(db);
@@ -920,6 +921,7 @@ notifSnap.forEach(d => notifBatch.delete(d.ref));
 if (!notifSnap.empty) await notifBatch.commit();
 
 
+try { await deleteDoc(doc(db, "presence", uid)); } catch (e) {}
 await deleteDoc(doc(db, "users", uid));
 
 
@@ -940,7 +942,7 @@ showDelAlert(t("msg.del.tooMany"));
 } else if (e.code === "auth/requires-recent-login") {
 showDelAlert(t("msg.del.reauth"));
 } else {
-showDelAlert(t("msg.pwd.error") + " " + e.message);
+showDelAlert(t("msg.pwd.error"));
 }
 }
 };

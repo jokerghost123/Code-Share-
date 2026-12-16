@@ -70,7 +70,7 @@ border-bottom: 1px solid rgba(245,168,0,0.15);
 display: flex;
 align-items: center;
 gap: 10px;
-cursor:none;
+cursor:pointer;
 }
 .nav-logo img {
 width: 40px;
@@ -100,7 +100,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.82rem;
 font-weight: 600;
-cursor:none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover {
@@ -121,7 +121,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.8rem;
-cursor:none;
+cursor:pointer;
 border: px solid rgba(245,168,0,0.4);
 overflow: hidden;
 }
@@ -261,7 +261,7 @@ border-radius: 8px;
 font-family:sans-serif;
 font-weight: 700;
 font-size: 0.85rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 display: flex;
 align-items: center;
@@ -290,7 +290,7 @@ border-radius: 8px;
 font-family:sans-serif;
 font-weight: 700;
 font-size: 0.85rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 display: flex;
 align-items: center;
@@ -425,7 +425,7 @@ border: 1px solid rgba(255,255,255,0.07);
 border-radius: 10px;
 padding: 16px;
 margin-bottom: 12px;
-cursor:none;
+cursor:pointer;
 transition: all 0.2s;
 }
 .post-card:hover {
@@ -663,6 +663,7 @@ display: none;
 <link rel="stylesheet" href="shared-nav.css">
 <link rel="stylesheet" href="shared-ui.css">
 <link rel="stylesheet" href="shared-theme.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
 <body>
 
@@ -766,7 +767,7 @@ let isFollowing = false;
 
 
 const params = new URLSearchParams(window.location.search);
-targetUserId = params.get("uid");
+targetUserId = CS.uid(params.get("uid"));
 
 if (!targetUserId) {
 window.location.href = "community.html";
@@ -786,8 +787,8 @@ try {
 const ud = await getDoc(doc(db, "users", user.uid));
 const navAvatar = document.getElementById("navAvatar");
 
-if (ud.exists() && ud.data().photoBase64) {
-navAvatar.innerHTML = `<img src="${ud.data().photoBase64}" alt="Avatar" />`;
+if (ud.exists() && CS.photo(ud.data().photoBase64)) {
+navAvatar.innerHTML = `<img src="${CS.photo(ud.data().photoBase64)}" alt="Avatar" />`;
 } else {
 navAvatar.textContent = (user.displayName || user.email).substring(0, 2).toUpperCase();
 }
@@ -824,27 +825,26 @@ await loadUserPosts();
 loadBadges();
 
 } catch(e) {
-document.getElementById("mainContent").innerHTML = "<div class=\"loading-full\"><p style=\"color:var(--gray)\">Erreur de chargement: "+e.message+"</p></div>";
+document.getElementById("mainContent").innerHTML = "<div class=\"loading-full\"><p style=\"color:var(--gray)\">Erreur de chargement.</p></div>";
 }
 }
 
 function escapeHtml(text) {
-return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+return CS.esc(text);
 }
 
 function renderProfile() {
 const name = (targetData.firstName || "")+" "+(targetData.lastName || "");
 const username = targetData.username || "utilisateur";
-const avHtml = targetData.photoBase64
-? "<img src=\""+targetData.photoBase64+"\" alt=\"avatar\"/>": name.substring(0, 2).toUpperCase() || "?";
+const avHtml = CS.avatar(targetData.photoBase64, name.trim().substring(0, 2).toUpperCase() || "?");
 
 const followBtn = currentUser
 ? `<button class="btn-follow ${isFollowing?"following": ""}" id="followBtn" onclick="toggleFollow()">
-${isFollowing ? "✓ Abonné": "+ S abonner"}
-</button>`: `<button class="btn-follow" onclick="window.location.href='login.html'">+ S abonner</button>`;
+${isFollowing ? '<i class="fa-solid fa-check"></i> Abonné': '<i class="fa-solid fa-plus"></i> S abonner'}
+</button>`: `<button class="btn-follow" onclick="window.location.href='login.html'"><i class="fa-solid fa-plus"></i> S abonner</button>`;
 
 const msgBtn = currentUser
-? `<button class="btn-message" onclick="startMessage()"> Message</button>`: `<button class="btn-message" onclick="window.location.href='login.html'"> Message</button>`;
+? `<button class="btn-message" onclick="startMessage()"><i class="fa-solid fa-envelope"></i> Message</button>`: `<button class="btn-message" onclick="window.location.href='login.html'"><i class="fa-solid fa-envelope"></i> Message</button>`;
 
 const langList = (targetData.languages || []).length > 0
 ? `<div class="card">
@@ -853,7 +853,7 @@ const langList = (targetData.languages || []).length > 0
 ${(targetData.languages || []).slice(0, 5).map((l, i) => {
 const pcts = [92, 80, 70, 60, 50];
 return `<div class="lang-item">
-<span class="lang-name">${l}</span>
+<span class="lang-name">${escapeHtml(l)}</span>
 <div class="lang-bar-wrap"><div class="lang-bar" style="width:${pcts[i] || 50}%"></div></div>
 <span class="lang-pct">${pcts[i] || 50}%</span>
 </div>`;
@@ -872,12 +872,12 @@ document.getElementById("mainContent").innerHTML = `
 <div class="profile-name">${escapeHtml(name.trim() || username)}</div>
 <div class="profile-username">@${escapeHtml(username)} &middot; <span>Membre depuis ${formatDate(targetData.createdAt)}</span></div>
 <div class="profile-tags">
-<span class="tag ${targetData.role === "mentor"?"tag-mentor": "tag-apprenant"}">${targetData.role === "mentor"?"⭐ Mentor Expert": "🎓 Apprenant"}</span>
+<span class="tag ${targetData.role === "mentor"?"tag-mentor": "tag-apprenant"}">${targetData.role === "mentor"?'<i class="fa-solid fa-star"></i> Mentor Expert': '<i class="fa-solid fa-graduation-cap"></i> Apprenant'}</span>
 ${(targetData.languages || []).slice(0, 3).map(l => `<span class="tag tag-lang">${escapeHtml(l)}</span>`).join("")}
 </div>
 <div class="followers-info">
-<span class="follow-count"><strong id="followerCount">${targetData.followers || 0}</strong> abonnés</span>
-<span class="follow-count"><strong>${targetData.points || 0}</strong> pts</span>
+<span class="follow-count"><strong id="followerCount">${CS.num(targetData.followers)}</strong> abonnés</span>
+<span class="follow-count"><strong>${CS.num(targetData.points)}</strong> pts</span>
 </div>
 </div>
 <div class="profile-actions">
@@ -896,9 +896,9 @@ ${msgBtn}
 <div class="card-title">// Statistiques</div>
 <div class="stats-grid">
 <div class="stat-box"><span class="stat-num" id="statPosts">...</span><span class="stat-label">Publications</span></div>
-<div class="stat-box"><span class="stat-num">${targetData.answers || 0}</span><span class="stat-label">Réponses</span></div>
-<div class="stat-box"><span class="stat-num">${targetData.points || 0}</span><span class="stat-label">Points</span></div>
-<div class="stat-box"><span class="stat-num">${targetData.followers || 0}</span><span class="stat-label">Abonnés</span></div>
+<div class="stat-box"><span class="stat-num">${CS.num(targetData.answers)}</span><span class="stat-label">Réponses</span></div>
+<div class="stat-box"><span class="stat-num">${CS.num(targetData.points)}</span><span class="stat-label">Points</span></div>
+<div class="stat-box"><span class="stat-num">${CS.num(targetData.followers)}</span><span class="stat-label">Abonnés</span></div>
 </div>
 </div>
 ${langList}
@@ -907,7 +907,7 @@ ${langList}
 <div>
 <div class="tabs">
 <button class="tab active" onclick="switchTab('publications',this)">Publications</button>
-<button class="tab" onclick="switchTab('badges',this)"> Badges</button>
+<button class="tab" onclick="switchTab('badges',this)"><i class="fa-solid fa-medal"></i> Badges</button>
 </div>
 <div id="tab-publications"><div class="spinner"></div></div>
 <div id="tab-badges" style="display:none"></div>
@@ -921,7 +921,12 @@ async function loadUserPosts() {
 const container = document.getElementById("tab-publications");
 if (!container) return;
 try {
-const snap = await getDocs(query(collection(db, "posts"), where("userId", "==", targetUserId), orderBy("createdAt", "desc")));
+const snapRaw = await getDocs(query(collection(db, "posts"), where("userId", "==", targetUserId)));
+const snap = {
+docs: snapRaw.docs.slice().sort((a, b) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0)),
+size: snapRaw.size,
+empty: snapRaw.empty
+};
 const el = document.getElementById("statPosts");
 if (el) el.textContent = snap.size;
 
@@ -940,14 +945,14 @@ const date = p.createdAt?.toDate ? timeAgo(p.createdAt.toDate()): "récemment";
 const t = p.type || "question";
 return `<div class="post-card" onclick="window.location.href='community.html'">
 <div class="post-header">
-<span class="post-type ${t}">${labelMap[t] || "POST"}</span>
+<span class="post-type ${labelMap[t] ? t : "question"}">${labelMap[t] || "POST"}</span>
 <span class="post-date">${date}</span>
 </div>
 <div class="post-title">${escapeHtml(p.title)}</div>
 <div class="post-excerpt">${escapeHtml(p.content)}</div>
 <div class="post-footer">
-<span class="post-stat">❤️ ${p.votes || 0}</span>
-<span class="post-stat">💬 ${p.comments || 0}</span>
+<span class="post-stat"><i class="fa-solid fa-heart"></i> ${CS.num(p.votes)}</span>
+<span class="post-stat"><i class="fa-solid fa-comment"></i> ${CS.num(p.comments)}</span>
 </div>
 </div>`;
 }).join("");
@@ -962,49 +967,49 @@ const container = document.getElementById("tab-badges");
 if (!container) return;
 const BADGES = [{
 id: "newcomer",
-icon: "",
+icon: '<i class="fa-solid fa-seedling"></i>',
 name: "NOUVEAU",
 req: () => true
 },
 {
 id: "first_post",
-icon: "",
+icon: '<i class="fa-solid fa-pen"></i>',
 name: "1ER POST",
 req: () => (targetData.tutorials || 0) >= 1
 },
 {
 id: "helper",
-icon: "",
+icon: '<i class="fa-solid fa-hands-helping"></i>',
 name: "HELPER",
 req: () => (targetData.answers || 0) >= 5
 },
 {
 id: "rising",
-icon: "",
+icon: '<i class="fa-solid fa-star"></i>',
 name: "ÉTOILE",
 req: () => (targetData.points || 0) >= 100
 },
 {
 id: "mentor",
-icon: "",
+icon: '<i class="fa-solid fa-chalkboard-user"></i>',
 name: "MENTOR",
 req: () => (targetData.points || 0) >= 500
 },
 {
 id: "top",
-icon: "",
+icon: '<i class="fa-solid fa-crown"></i>',
 name: "TOP MENTOR",
 req: () => (targetData.points || 0) >= 1000
 },
 {
 id: "verified",
-icon: "",
+icon: '<i class="fa-solid fa-circle-check"></i>',
 name: "VÉRIFIÉ",
 req: () => !!(targetData.bio && targetData.username)
 },
 {
 id: "pro",
-icon: "",
+icon: '<i class="fa-solid fa-gem"></i>',
 name: "PRO",
 req: () => (targetData.tutorials || 0) >= 5
 },
@@ -1040,7 +1045,7 @@ following: arrayRemove(targetUserId)
 });
 isFollowing = false;
 btn.className = "btn-follow";
-btn.textContent = "+ S abonner";
+btn.innerHTML = '<i class="fa-solid fa-plus"></i> S abonner';
 const fc = document.getElementById("followerCount");
 if (fc) fc.textContent = Math.max(0, parseInt(fc.textContent) - 1);
 showToast("Abonnement annulé");
@@ -1063,8 +1068,10 @@ const myInfo = myData.exists() ? myData.data(): {};
 await setDoc(doc(collection(db, "users", targetUserId, "notifications")), {
 type: "follow",
 senderName: myInfo.username || currentUser.email.split("@")[0],
-senderPhoto: myInfo.photoBase64 || null,
+senderPhoto: CS.photo(myInfo.photoBase64) || null,
+senderId: currentUser.uid,
 message: "s est abonné à ton profil",
+link: "user-profile.html?uid=" + currentUser.uid,
 read: false,
 createdAt: new Date()
 });
@@ -1072,13 +1079,13 @@ createdAt: new Date()
 
 isFollowing = true;
 btn.className = "btn-follow following";
-btn.textContent = "✓ Abonné";
+btn.innerHTML = '<i class="fa-solid fa-check"></i> Abonné';
 const fc = document.getElementById("followerCount");
 if (fc) fc.textContent = parseInt(fc.textContent) + 1;
-showToast(" Abonnement confirmé !");
+showToast("Abonnement confirmé !");
 }
 } catch(e) {
-showToast("Erreur: "+e.message);
+showToast("Une erreur est survenue.");
 }
 btn.disabled = false;
 };
@@ -1113,7 +1120,7 @@ existingId = convRef.id;
 
 window.location.href = "messages.html?conv="+existingId;
 } catch(e) {
-showToast("Erreur: "+e.message);
+showToast("Une erreur est survenue.");
 }
 };
 

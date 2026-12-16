@@ -73,7 +73,7 @@ border-radius: 50px;
 }
 .logo-text {
 font-family: 'Orbitron', monospace;
-font-size: 1.rem;
+font-size: 1.4rem;
 font-weight: 700;
 color: var(--white);
 }
@@ -140,7 +140,7 @@ background: var(--black);
 border:none;
 border-radius: 10px;
 padding: 16px;
-cursor: none;
+cursor:pointer;
 transition: all 0.2s;
 text-align: center;
 }
@@ -260,7 +260,7 @@ border: 1.5px solid rgba(255,255,255,0.1);
 border-radius: 6px;
 padding: 5px 12px;
 font-size: 0.78rem;
-cursor: none;
+cursor:pointer;
 transition: all 0.2s;
 color:var(--white);
 }
@@ -287,7 +287,7 @@ padding: 0;
 .checkbox-group label {
 font-size: 0.82rem;
 color: var(--gray);
-cursor: none;
+cursor:pointer;
 line-height: 1.5;
 }
 .checkbox-group label a {
@@ -304,7 +304,7 @@ border-radius: 8px;
 font-family: 'Orbitron', monospace;
 font-weight: 700;
 font-size: 0.95rem;
-cursor:none;
+cursor:pointer;
 transition: all 0.25s;
 }
 .btn-submit:hover {
@@ -377,6 +377,7 @@ gap: 0;
 }
 </style>
 <link rel="stylesheet" href="shared-theme.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
 <body>
 <nav>
@@ -421,14 +422,14 @@ Je veux partager mes connaissances
 <div class="form-group">
 <label>Prénom</label>
 <div class="input-wrapper">
-<span class="input-icon"></span>
+<span class="input-icon"><i class="fa-solid fa-user"></i></span>
 <input type="text" id="firstName" placeholder="Fednelson" />
 </div>
 </div>
 <div class="form-group">
 <label>Nom </label>
 <div class="input-wrapper">
-<span class="input-icon"></span>
+<span class="input-icon"><i class="fa-solid fa-user"></i></span>
 <input type="text" id="lastName" placeholder="SAINT-CYR" />
 </div>
 </div>
@@ -443,14 +444,14 @@ Je veux partager mes connaissances
 <div class="form-group">
 <label>Adresse email</label>
 <div class="input-wrapper">
-<span class="input-icon"></span>
+<span class="input-icon"><i class="fa-solid fa-envelope"></i></span>
 <input type="email" id="email" placeholder="fed@exemple.com" />
 </div>
 </div>
 <div class="form-group">
 <label>Mot de passe</label>
 <div class="input-wrapper">
-<span class="input-icon"></span>
+<span class="input-icon"><i class="fa-solid fa-lock"></i></span>
 <input type="password" id="password" placeholder="Min. 8 caractères" oninput="checkStrength(this.value)" />
 </div>
 <div class="password-strength" id="strengthBar">
@@ -535,13 +536,25 @@ if (password.length < 8) {
 showAlert('error', 'Le mot de passe doit contenir au moins 8 caractères.');
 return;
 }
+if (!/^[A-Za-z0-9_.-]{3,30}$/.test(username)) {
+showAlert('error', 'Nom d\'utilisateur : 3 à 30 caractères (lettres, chiffres, _ . -).');
+return;
+}
+if (firstName.length > 50 || lastName.length > 50) {
+showAlert('error', 'Prénom ou nom trop long.');
+return;
+}
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+showAlert('error', 'Adresse email invalide.');
+return;
+}
 if (!terms) {
-showAlert('error', ' Veuillez accepter les conditions d\'utilisation.');
+showAlert('error', 'Veuillez accepter les conditions d\'utilisation.');
 return;
 }
 
 
-const langs = [...document.querySelectorAll('.lang-tag.selected')].map(t => t.textContent);
+const langs = [...document.querySelectorAll('.lang-tag.selected')].map(x => x.textContent.trim().slice(0, 30)).slice(0, 12);
 
 btn.disabled = true;
 btn.textContent = 'Création en cours...';
@@ -561,7 +574,7 @@ await setDoc(doc(db, 'users', user.uid), {
 firstName,
 lastName,
 username,
-role: window.selectedRole || 'apprenant',
+role: window.selectedRole === 'mentor' ? 'mentor' : 'apprenant',
 languages: langs,
 createdAt: new Date().toISOString(),
 points: 0,
@@ -569,7 +582,7 @@ tutorials: 0,
 answers: 0
 });
 
-showAlert('success', ' Compte créé avec succès ! Redirection...');
+showAlert('success', 'Compte créé avec succès ! Redirection...');
 setTimeout(() => {
 window.location.href = 'index.html';
 }, 2000);
@@ -578,11 +591,11 @@ window.location.href = 'index.html';
 btn.disabled = false;
 btn.textContent = 'CRÉER MON COMPTE →';
 if (err.code === 'auth/email-already-in-use') {
-showAlert('error', ' Cet email est déjà utilisé.');
+showAlert('error', 'Cet email est déjà utilisé.');
 } else if (err.code === 'auth/weak-password') {
 showAlert('error', 'Mot de passe trop faible.');
 } else {
-showAlert('error', ' Erreur : ' + err.message);
+showAlert('error', err.code === 'auth/invalid-email' ? 'Adresse email invalide.' : (err.code === 'auth/network-request-failed' ? 'Problème de connexion internet.' : 'Inscription impossible. Réessaie.'));
 }
 }
 };

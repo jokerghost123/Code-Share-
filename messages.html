@@ -108,7 +108,7 @@ color: var(--gray);
 text-decoration: none;
 font-size: 0.8rem;
 font-weight: 600;
-cursor: none;
+cursor:pointer;
 transition: color 0.2s;
 }
 .nav-links a:hover, .nav-links a.active {
@@ -129,7 +129,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.78rem;
-cursor: none;
+cursor:pointer;
 border: 1px solid rgba(245,168,0,0.4);
 overflow: hidden;
 flex-shrink: 0;
@@ -182,7 +182,7 @@ border-radius: 6px;
 padding: 6px 12px;
 font-size: 1rem;
 font-weight: 700;
-cursor: none;
+cursor:pointer;
 font-family: sans-serif;
 transition: all 0.2s;
 }
@@ -245,7 +245,7 @@ color: var(--gray);
 font-size: 0.95rem;
 padding: 8px;
 flex-shrink: 0;
-cursor:none;
+cursor:pointer;
 border-radius: 8px;
 }
 .conv-options-btn:hover {
@@ -277,7 +277,7 @@ border: none;
 color: var(--gray);
 font-size: 0.75rem;
 padding: 4px 6px;
-cursor:none;
+cursor:pointer;
 opacity: 0.6;
 transition: opacity 0.15s,color 0.15s;
 }
@@ -1037,7 +1037,7 @@ display: none;
 }
 .chat-img-fullscreen.open { display: flex; }
 .chat-img-fullscreen img { max-width: 92%; max-height: 92%; border-radius: 8px; }
-.chat-img-fullscreen .close-x { position: absolute; top: 16px; right: 20px; color: #fff; font-size: 2rem; cursor: none; }
+.chat-img-fullscreen .close-x { position: absolute; top: 16px; right: 20px; color: #fff; font-size: 2rem; cursor:pointer; }
 
 
 </style>
@@ -1261,7 +1261,7 @@ async function sendImageMessage(convId, otherId) {
     if (!chatSelectedImg || !me) return;
     const imgToSend = chatSelectedImg;
     removeChatImgPreview();
-    await sendChatContent(convId, otherId, { type: "image", imageBase64: imgToSend }, "📷 Photo");
+    await sendChatContent(convId, otherId, { type: "image", imageBase64: imgToSend }, "Photo");
 }
 
 
@@ -1307,18 +1307,18 @@ window.toggleVoiceRecording = async function(convId, otherId) {
             const reader = new FileReader();
             reader.onload = async () => {
                 const base64Audio = reader.result;
-                if (base64Audio.length > 900000) {
+                if (base64Audio.length > 900000 || !CS.audio(base64Audio)) {
                     showToast("Message vocal trop long, réessaie en plus court.", "error");
                     return;
                 }
-                await sendChatContent(convId, otherId, { type: "audio", audioBase64: base64Audio, audioDuration: recordSeconds }, "🎤 Message vocal");
+                await sendChatContent(convId, otherId, { type: "audio", audioBase64: base64Audio, audioDuration: recordSeconds }, "Message vocal");
             };
             reader.readAsDataURL(blob);
         };
 
         mediaRecorder.start();
     } catch (e) {
-        showToast("Impossible d'accéder au micro : " + e.message, "error");
+        showToast("Impossible d'accéder au micro.", "error");
     }
 };
 
@@ -1354,7 +1354,7 @@ async function sendChatContent(convId, otherId, contentFields, previewLabel) {
             await addDoc(collection(db, "users", otherId, "notifications"), {
                 type: "message",
                 senderName: myData.username || me.email.split("@")[0],
-                senderPhoto: myData.photoBase64 || null,
+                senderPhoto: CS.photo(myData.photoBase64) || null,
                 message: "t a envoyé un message",
                 link: "messages.html?conv=" + convId,
                 read: false,
@@ -1364,11 +1364,13 @@ async function sendChatContent(convId, otherId, contentFields, previewLabel) {
 
         sendOneSignalNotification(otherId, myData.username || me.email.split("@")[0], previewLabel, "messages.html?conv=" + convId);
     } catch (e) {
-        showToast("Erreur: " + e.message, "error");
+        showToast("Erreur : envoi impossible.", "error");
     }
 }
 
 window.openChatImgFullscreen = function(url) {
+    url = CS.photo(url, 1500000);
+    if (!url) return;
     document.getElementById("chatImgFullscreenImg").src = url;
     document.getElementById("chatImgFullscreen").classList.add("open");
 };
@@ -1402,6 +1404,7 @@ onAuthStateChanged(auth, async (user) => {
         const ud = await getDoc(doc(db, "users", user.uid));
         if (ud.exists()) {
             myData = ud.data();
+            myData.photoBase64 = CS.photo(myData.photoBase64) || null;
         } else {
             myData = {};
         }
@@ -1411,7 +1414,7 @@ onAuthStateChanged(auth, async (user) => {
     }
 
     const navAvatar = document.getElementById("navAvatar");
-    if (myData.photoBase64) {
+    if (CS.photo(myData.photoBase64)) {
         navAvatar.innerHTML = `<img src="${myData.photoBase64}" alt="Avatar" />`;
     } else {
         const displayName = user.displayName || user.email || "?";
@@ -1427,7 +1430,7 @@ onAuthStateChanged(auth, async (user) => {
 
     const params = new URLSearchParams(window.location.search);
     const convId = params.get("conv");
-    if (convId) {
+    if (convId && CS.uid(convId)) {
         setTimeout(() => openConversation(convId), 1000);
     }
 });
@@ -1453,7 +1456,7 @@ const conv = d.data();
 if (!conv.members || !Array.isArray(conv.members)) continue;
 if ((conv.deletedFor || []).includes(me.uid)) continue;
 const otherId = conv.members.find(m => m !== me.uid);
-if (!otherId) continue;
+if (!otherId || !CS.uid(otherId) || !CS.uid(d.id)) continue;
 let otherUser = {
 username: "Membre",
 photoBase64: null,
@@ -1499,7 +1502,7 @@ id, conv, otherId, otherUser
 }) => {
 const name = otherUser.firstName ? otherUser.firstName+" "+otherUser.lastName: otherUser.username || "Membre";
 const safeName = escapeHtml(name);
-const avHtml = otherUser.photoBase64 ? "<img src=\""+otherUser.photoBase64+"\"/>": safeName.substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(otherUser.photoBase64, name.substring(0, 2).toUpperCase());
 const isUnread = (conv.unreadBy || []).includes(me.uid);
 const time = conv.lastMessageAt?.toDate ? formatTime(conv.lastMessageAt.toDate()): "";
 const preview = escapeHtml(conv.lastMessage || "Nouvelle conversation");
@@ -1546,12 +1549,14 @@ renderConvList(allConvs);
 
 
 window.openConversation = async function(convId, otherName, otherId, otherUser) {
+if (!CS.uid(convId)) return;
 if (!otherName) {
 try {
 const snap = await getDoc(doc(db, "conversations", convId));
 if (!snap.exists()) return;
 const conv = snap.data();
 otherId = conv.members.find(m => m !== me.uid);
+if (!CS.uid(otherId)) return;
 const ou = await getDoc(doc(db, "users", otherId));
 otherUser = ou.exists() ? ou.data(): {};
 otherName = otherUser.firstName ? otherUser.firstName+" "+otherUser.lastName: otherUser.username || "Membre";
@@ -1579,10 +1584,10 @@ unreadBy: unread
 document.getElementById("convPanel").classList.add("hidden-mobile");
 
 const displayOtherName = escapeHtml(otherName);
-const avHtml = otherUser.photoBase64 ? "<img src=\""+otherUser.photoBase64+"\"/>": displayOtherName.substring(0, 2).toUpperCase();
-const myAvHtml = myData.photoBase64 ? "<img src=\""+myData.photoBase64+"\"/>": (me.displayName || me.email).substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(otherUser.photoBase64, otherName.substring(0, 2).toUpperCase());
+const myAvHtml = CS.avatar(myData.photoBase64, (me.displayName || me.email).substring(0, 2).toUpperCase());
 
-const safeOtherName = otherName.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+const safeOtherName = CS.esc(otherName);
 
 document.getElementById("chatPanel").innerHTML = `
 <div class="chat-head">
@@ -1595,7 +1600,7 @@ document.getElementById("chatPanel").innerHTML = `
 <div class="chat-head-name" onclick="window.location.href='user-profile.html?uid=${otherId}'">${displayOtherName}</div>
 <div class="chat-head-status offline" id="head-status">Hors ligne</div>
 </div>
-<button class="conv-options-btn" onclick="openConvOptions('${convId}','${otherId}','${safeOtherName}')" title="Options"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+<button class="conv-options-btn" data-name="${safeOtherName}" onclick="openConvOptions('${convId}','${otherId}',this.dataset.name)" title="Options"><i class="fa-solid fa-ellipsis-vertical"></i></button>
 </div>
 <div class="messages-wrap" id="messagesWrap"></div>
 <div class="typing-indicator" id="typingIndicator">
@@ -1663,14 +1668,15 @@ lastDate = dateStr;
 }
 
 const showAvatar = !nextSame || isLast;
-const myAv = myData.photoBase64 ? "<img src=\""+myData.photoBase64+"\"/>": (me.displayName || me.email).substring(0, 2).toUpperCase();
+const myAv = CS.avatar(myData.photoBase64, (me.displayName || me.email).substring(0, 2).toUpperCase());
 const avHtml2 = isSent ? myAv: avHtml;
 
 let replyQuoteHtml = "";
 if (m.replyContext && m.replyContext.type === "status") {
 const previewText = escapeHtml(m.replyContext.preview || "Statut");
-const thumb = m.replyContext.mediaThumb
-? `<img class="status-reply-thumb" src="${m.replyContext.mediaThumb}" alt="Statut"/>`: `<div class="status-reply-icon"><i class="fa-solid fa-circle-play"></i></div>`;
+const thumbSrc = CS.photo(m.replyContext.mediaThumb, 400000);
+const thumb = thumbSrc
+? `<img class="status-reply-thumb" src="${thumbSrc}" alt="Statut"/>`: `<div class="status-reply-icon"><i class="fa-solid fa-circle-play"></i></div>`;
 replyQuoteHtml = `
 <div class="status-reply-quote" onclick="window.location.href='status.html'">
 ${thumb}
@@ -1686,13 +1692,13 @@ html += `<div class="msg-item ${isSent?"sent": "received"}">
 <div class="msg-content">
 
 <div class="msg-bubble">${replyQuoteHtml}${
-    m.type === "image" ? `<img class="chat-msg-img" src="${m.imageBase64}" onclick="openChatImgFullscreen('${m.imageBase64}')">`
-    : m.type === "audio" ? `<audio controls src="${m.audioBase64}"></audio>`
+    (m.type === "image" && CS.photo(m.imageBase64, 1500000)) ? `<img class="chat-msg-img" src="${CS.photo(m.imageBase64, 1500000)}" onclick="openChatImgFullscreen(this.src)">`
+    : (m.type === "audio" && CS.audio(m.audioBase64)) ? `<audio controls src="${CS.audio(m.audioBase64)}"></audio>`
     : escapeHtml(m.text || "")
 }</div>
 
 <div class="msg-time">
-<button class="msg-delete-btn" onclick="openMessageOptions('${convId}','${d.id}',${isSent})" title="Options"><i class="fa-solid fa-ellipsis"></i></button>
+<button class="msg-delete-btn" onclick="openMessageOptions('${convId}','${CS.uid(d.id)}',${isSent ? "true" : "false"})" title="Options"><i class="fa-solid fa-ellipsis"></i></button>
 ${timeStr}${isSent && isLast ? ' <span class="msg-status"><i class="fa-solid fa-check-double"></i></span>': ""}
 </div>
 </div>
@@ -1724,7 +1730,7 @@ deletedFor: arrayUnion(me.uid)
 });
 showToast("Message supprimé pour vous.", "success");
 } catch (e) {
-showToast("Erreur : " + e.message, "error");
+showToast("Une erreur est survenue.", "error");
 }
 }
 
@@ -1737,7 +1743,7 @@ try {
 await deleteDoc(doc(db, "conversations", convId, "messages", msgId));
 showToast("Message supprimé.", "success");
 } catch (e) {
-showToast("Erreur : " + e.message, "error");
+showToast("Une erreur est survenue.", "error");
 }
 }
 };
@@ -1777,7 +1783,7 @@ activeConvId = null;
 }
 showToast("Discussion supprimée.", "success");
 } catch (e) {
-showToast("Erreur : " + e.message, "error");
+showToast("Une erreur est survenue.", "error");
 }
 }
 
@@ -1793,7 +1799,7 @@ blockedBy: arrayUnion(me.uid)
 showToast(`@${name} a été bloqué.`, "success");
 if (activeConvId === convId) refreshBlockBanner(convId);
 } catch (e) {
-showToast("Erreur : " + e.message, "error");
+showToast("Une erreur est survenue.", "error");
 }
 }
 
@@ -1805,7 +1811,7 @@ blockedBy: arrayRemove(me.uid)
 showToast(`@${name} a été débloqué.`, "success");
 if (activeConvId === convId) refreshBlockBanner(convId);
 } catch (e) {
-showToast("Erreur : " + e.message, "error");
+showToast("Une erreur est survenue.", "error");
 }
 }
 
@@ -1846,7 +1852,7 @@ blockedBy: arrayRemove(me.uid)
 showToast("Utilisateur débloqué.", "success");
 refreshBlockBanner(convId);
 } catch (e) {
-showToast("Erreur : " + e.message, "error");
+showToast("Une erreur est survenue.", "error");
 }
 };
 
@@ -1898,7 +1904,7 @@ if (chatSelectedImg) {
 }
 const input = document.getElementById("msgInput");
 if (!input) return;
-const text = input.value.trim();
+const text = input.value.trim().slice(0, 4000);
 if (!text || !me) return;
 const btn = document.getElementById("sendBtn");
 if (btn) btn.disabled = true;
@@ -1935,7 +1941,7 @@ try {
 await addDoc(collection(db, "users", otherId, "notifications"), {
 type: "message",
 senderName: myData.username || me.email.split("@")[0],
-senderPhoto: myData.photoBase64 || null,
+senderPhoto: CS.photo(myData.photoBase64) || null,
 message: "t a envoyé un message",
 link: "messages.html?conv="+convId,
 read: false,
@@ -1956,7 +1962,7 @@ input.style.height = "42px";
 if (btn) btn.disabled = false;
 } catch(e) {
 if (btn) btn.disabled = false;
-showToast("Erreur: "+e.message, "error");
+showToast("Erreur : message non envoyé.", "error");
 }
 };
 
@@ -2007,7 +2013,7 @@ return;
 results.innerHTML = "";
 for (const u of users) {
 const name = u.firstName ? u.firstName+" "+u.lastName: u.username || "Membre";
-const avHtml = u.photoBase64 ? "<img src=\""+u.photoBase64+"\"/>": name.substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(u.photoBase64, name.substring(0, 2).toUpperCase());
 
 let isOnline = false;
 try {
@@ -2027,14 +2033,14 @@ ${avHtml}
 <div class="user-result-status ${isOnline?"online": "offline"}"></div>
 </div>
 <div class="user-result-info">
-<div class="user-result-name">@${u.username || name}</div>
+<div class="user-result-name">@${CS.esc(u.username || name)}</div>
 <div class="user-result-sub">${u.role === "mentor"?'<i class="fa-solid fa-star"></i> Mentor': '<i class="fa-solid fa-graduation-cap"></i> Apprenant'} · <span class="user-result-online ${isOnline?"online": "offline"}">${isOnline?"● En ligne": "Hors ligne"}</span></div>
 </div>`;
 div.onclick = () => startConversation(u.id, name, u);
 results.appendChild(div);
 }
 } catch(e) {
-results.innerHTML = "<div class=\"modal-empty\">Erreur: "+e.message+"</div>";
+results.innerHTML = "<div class=\"modal-empty\">Erreur de chargement.</div>";
 }
 };
 
@@ -2068,7 +2074,7 @@ activeConvId = null;
 };
 
 function escapeHtml(text) {
-return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br/>");
+return CS.esc(text).replace(/\n/g, "<br/>");
 }
 
 function formatTime(date) {

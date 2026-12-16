@@ -31,6 +31,15 @@
         return "";
     };
     CS.num = function (n) { n = Number(n); return isFinite(n) ? n : 0; };
+    CS.pdf = function (p) {
+        return (typeof p === "string" && p.length <= 900000 && /^data:application\/pdf;base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : "";
+    };
+    CS.audio = function (p) {
+        return (typeof p === "string" && p.length <= 1400000 && /^data:audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)(;codecs=[A-Za-z0-9.=,-]+)?;base64,[A-Za-z0-9+\/=]+$/.test(p)) ? p : "";
+    };
+    CS.fname = function (s) {
+        return String(s == null ? "" : s).replace(/[^\w.\- ]+/g, "").slice(0, 80) || "document.pdf";
+    };
     CS.uid = function (u) { return /^[A-Za-z0-9_-]{1,128}$/.test(String(u)) ? String(u) : ""; };
 })();
 

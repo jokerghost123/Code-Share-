@@ -3,7 +3,7 @@
 import { getApps, getApp, initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {
-    getFirestore, collection, doc, getDoc, setDoc, query, where, onSnapshot
+    getFirestore, collection, doc, getDoc, setDoc, query, where, onSnapshot, orderBy, limit
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 
@@ -83,7 +83,7 @@ function watchCommunityBadge(uid) {
     if (!badge) return;
 
     getLastSeen(uid, "lastSeenCommunityAt").then((lastSeen) => {
-        onSnapshot(collection(db, "posts"), (snap) => {
+        onSnapshot(query(collection(db, "posts"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
             let count = 0;
             snap.forEach((d) => {
                 const data = d.data();
@@ -102,7 +102,7 @@ function watchStatusBadge(uid) {
     if (!badge) return;
 
     getLastSeen(uid, "lastSeenStatusAt").then((lastSeen) => {
-        onSnapshot(collection(db, "statuses"), (snap) => {
+        onSnapshot(query(collection(db, "statusPosts"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
             let count = 0;
             snap.forEach((d) => {
                 const data = d.data();

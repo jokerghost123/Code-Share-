@@ -107,7 +107,7 @@ border-radius: 10px;
 font-family:sans-serif;
 font-weight: 700;
 font-size: 0.65rem;
-cursor: none;
+cursor:pointer;
 display: flex;
 align-items: center;
 gap: -0px;
@@ -121,7 +121,7 @@ border-radius: 10px;
 font-family:sans-serif;
 font-weight: 700;
 font-size: 0.85rem;
-cursor:none;
+cursor:pointer;
 display: flex;
 align-items: center;
 gap: 0px;
@@ -136,7 +136,7 @@ align-items: center;
 justify-content: center;
 font-weight: 700;
 font-size: 0.85rem;
-cursor:none;
+cursor:pointer;
 border: 1px solid rgba(245,168,0,0.4);
 overflow: hidden;
 }
@@ -209,7 +209,7 @@ color: var(--white);
 border: none;
 border-radius: 8px;
 font-weight: 600;
-cursor:none;
+cursor:pointer;
 font-size: 0.85rem;
 }
 
@@ -354,7 +354,7 @@ border-radius: 6px;
 border: 1px solid rgba(255,255,255,0.1);
 background: transparent;
 color: var(--gray);
-cursor:none;
+cursor:pointer;
 display: flex;
 align-items: center;
 justify-content: center;
@@ -388,7 +388,7 @@ flex-wrap: wrap;
 background: transparent;
 border: none;
 color: var(--gray);
-cursor:none;
+cursor:pointer;
 padding: 4px 8px;
 font-size: 0.9rem;
 border-radius: 6px;
@@ -423,7 +423,7 @@ border: none;
 color: var(--white);
 font-family: sans-serif;
 font-size: 0.82rem;
-cursor:none;
+cursor:pointer;
 display: flex;
 align-items: center;
 gap: 8px;
@@ -477,7 +477,7 @@ font-size: 0.9rem;
 font-weight: 700;
 margin-bottom: 6px;
 line-height: 1.4;
-cursor: none;
+cursor:pointer;
 }
 .post-title:hover {
 color: var(--gold);
@@ -501,7 +501,7 @@ border: none;
 color: var(--gold);
 font-size: 0.78rem;
 font-weight: 700;
-cursor: none;
+cursor:pointer;
 padding: 0;
 margin-bottom: 8px;
 display: none;
@@ -521,7 +521,7 @@ max-height: 320px;
 object-fit: cover;
 border-radius: 8px;
 margin-bottom: 10px;
-cursor: none ;
+cursor:pointer;
 }
 .post-image:hover {
 opacity: 0.9;
@@ -1290,8 +1290,8 @@ initOneSignal(user.uid);
 
 try {
 const ud = await getDoc(doc(db, "users", user.uid));
-if (ud.exists() && ud.data().photoBase64) {
-userPhoto = ud.data().photoBase64;
+if (ud.exists() && CS.photo(ud.data().photoBase64)) {
+userPhoto = CS.photo(ud.data().photoBase64);
 avatar.innerHTML = "<img src=\"" + userPhoto + "\" alt=\"avatar\"/>";
 } else {
 avatar.textContent = (user.displayName || user.email).substring(0, 2).toUpperCase();
@@ -1439,7 +1439,7 @@ console.log("Nettoyage des écouteurs de commentaires avant re-rendu.");
 Object.values(commentUnsubs).forEach(unsub => unsub());
 for (let key in commentUnsubs) delete commentUnsubs[key];
 
-let posts = [...allPosts];
+let posts = allPosts.filter(p => CS.uid(p.id));
 if (currentFilter !== "all") posts = posts.filter(p => p.type === currentFilter);
 const search = document.getElementById("searchInput").value.toLowerCase();
 if (search) posts = posts.filter(p =>
@@ -1467,19 +1467,21 @@ const EXCERPT_MAX = 220;
 
 container.innerHTML = "<div class=\"post-list\">" + posts.map(p => {
 const date = p.createdAt?.toDate ? timeAgo(p.createdAt.toDate()): "à l instant";
-const tags = (p.tags || []).map(t => "<span class=\"post-tag\">"+t+"</span>").join("");
-const content = p.content || "";
+const tags = (Array.isArray(p.tags) ? p.tags : []).slice(0, 10).map(tg => "<span class=\"post-tag\">"+CS.esc(tg)+"</span>").join("");
+const content = String(p.content || "");
 const isLong = content.length > EXCERPT_MAX;
 const postId = p.id;
 
-const imgBlock = p.imageBase64
-? `<img class="post-image" src="${p.imageBase64}" alt="image du post" onclick="openFullscreen('${postId}')" loading="lazy"/>`: "";
+const safeImg = CS.photo(p.imageBase64, 1500000);
+const safePdf = CS.pdf(p.pdfBase64);
+const imgBlock = safeImg
+? `<img class="post-image" src="${safeImg}" alt="image du post" onclick="openFullscreen('${postId}')" loading="lazy"/>`: "";
 
-const pdfBlock = p.pdfBase64
-? `<a class="post-pdf" href="${p.pdfBase64}" download="${p.pdfName || 'document.pdf'}">
+const pdfBlock = safePdf
+? `<a class="post-pdf" href="${safePdf}" download="${CS.esc(CS.fname(p.pdfName))}">
 <i class="fa-solid fa-file-pdf post-pdf-icon"></i>
 <div class="post-pdf-info">
-<div class="post-pdf-name"><i class="fa-solid fa-download" style="font-size:0.7rem;margin-right:4px;"></i>${p.pdfName || "Document PDF"}</div>
+<div class="post-pdf-name"><i class="fa-solid fa-download" style="font-size:0.7rem;margin-right:4px;"></i>${CS.esc(p.pdfName || "Document PDF")}</div>
 <div class="post-pdf-size">Cliquer pour télécharger</div>
 </div>
 </a>`: "";
@@ -1498,25 +1500,25 @@ return `
 <div class="post-main">
 <div class="vote-col">
 <button class="vote-btn ${p.votedBy && currentUser && p.votedBy.includes(currentUser.uid) ? 'voted': ''}" onclick="vote('${p.id}',this)"><i class="fa-solid fa-thumbs-up"></i></button>
-<span class="vote-count" id="vc-${p.id}">${p.votes || 0}</span>
+<span class="vote-count" id="vc-${p.id}">${CS.num(p.votes)}</span>
 <button class="vote-btn"><i class="fa-solid fa-thumbs-down"></i></button>
 </div>
 <div class="post-body">
 <div class="post-meta">
 <span class="post-badge ${bMap[p.type] || 'badge-q'}">${lMap[p.type] || 'QUESTION'}</span>
-<span class="post-author">par <strong><a href="user-profile.html?uid=${p.userId}" style="color:var(--blue);text-decoration:none;" onclick="event.stopPropagation()">@${p.username || 'anonyme'}</a></strong></span>
+<span class="post-author">par <strong><a href="user-profile.html?uid=${CS.uid(p.userId)}" style="color:var(--blue);text-decoration:none;" onclick="event.stopPropagation()">@${CS.esc(p.username || 'anonyme')}</a></strong></span>
 <span class="post-time"><i class="fa-regular fa-clock"></i> ${date}</span>
 ${deleteMenu}
 </div>
-<div class="post-title" onclick="toggleComments('${p.id}')">${p.title}</div>
+<div class="post-title" onclick="toggleComments('${p.id}')">${CS.esc(p.title)}</div>
 ${imgBlock}
 ${pdfBlock}
-<div class="post-excerpt ${isLong?'collapsed': ''}" id="excerpt-${p.id}">${content}</div>
+<div class="post-excerpt ${isLong?'collapsed': ''}" id="excerpt-${p.id}">${CS.esc(content)}</div>
 ${isLong ? `<button class="voir-plus-btn visible" id="vpbtn-${p.id}" onclick="toggleVoirPlus('${p.id}')"><i class="fa-solid fa-chevron-down"></i> Voir plus</button>`: ''}
 <div class="post-footer">
-<span class="post-stat"><i class="fa-solid fa-heart"></i> ${p.votes || 0}</span>
+<span class="post-stat"><i class="fa-solid fa-heart"></i> ${CS.num(p.votes)}</span>
 <button class="btn-toggle-comments" onclick="toggleComments('${p.id}')">
-<i class="fa-solid fa-comment"></i> ${p.comments || 0} commentaire${(p.comments || 0) > 1?'s': ''}
+<i class="fa-solid fa-comment"></i> ${CS.num(p.comments)} commentaire${CS.num(p.comments) > 1?'s': ''}
 </button>
 <div class="post-tags">${tags}</div>
 </div>
@@ -1557,8 +1559,9 @@ btn.innerHTML = '<i class="fa-solid fa-chevron-down"></i> Voir plus';
 
 window.openFullscreen = function(postId) {
 const post = allPosts.find(p => p.id === postId);
-if (!post || !post.imageBase64) return;
-document.getElementById("imgFullscreenImg").src = post.imageBase64;
+const fsImg = post && CS.photo(post.imageBase64, 1500000);
+if (!fsImg) return;
+document.getElementById("imgFullscreenImg").src = fsImg;
 document.getElementById("imgFullscreen").classList.add("open");
 };
 window.closeFullscreen = function() {
@@ -1593,12 +1596,12 @@ return;
 }
 listEl.innerHTML = sorted.map(c => {
 const date2 = c.createdAt?.toDate ? timeAgo(c.createdAt.toDate()): "à l instant";
-const avHtml = c.photoBase64 ? "<img src=\""+c.photoBase64+"\" alt=\"av\"/>": (c.username || "?").substring(0, 2).toUpperCase();
+const avHtml = CS.avatar(c.photoBase64, String(c.username || "?").substring(0, 2).toUpperCase());
 return `<div class="comment-item">
 <div class="comment-avatar">${avHtml}</div>
 <div class="comment-bubble">
-<div class="comment-author"><a href="user-profile.html?uid=${c.userId}" style="color:var(--blue);text-decoration:none;">@${c.username || "anonyme"}</a></div>
-<div class="comment-text">${c.text}</div>
+<div class="comment-author"><a href="user-profile.html?uid=${CS.uid(c.userId)}" style="color:var(--blue);text-decoration:none;">@${CS.esc(c.username || "anonyme")}</a></div>
+<div class="comment-text">${CS.esc(c.text)}</div>
 <div class="comment-time"><i class="fa-regular fa-clock"></i> ${date2}</div>
 </div>
 </div>`;
@@ -1614,7 +1617,7 @@ if (!currentUser) {
 showToast(t("community.toast.loginToComment")); return;
 }
 const input = document.getElementById("cinput-"+postId);
-const text = input.value.trim();
+const text = input.value.trim().slice(0, 2000);
 if (!text) return;
 const btn = input.nextElementSibling;
 btn.disabled = true;
@@ -1622,7 +1625,7 @@ try {
 let photo = null;
 try {
 const ud = await getDoc(doc(db, "users", currentUser.uid));
-if (ud.exists()) photo = ud.data().photoBase64 || null;
+if (ud.exists()) photo = CS.photo(ud.data().photoBase64) || null;
 } catch(e) {}
 await addDoc(collection(db, "posts", postId, "comments"), {
 text,
@@ -1642,7 +1645,7 @@ points: increment(5)
 });
 } catch(e) {}
 await sendNotification(postDoc.data().userId, "comment", {
-postTitle: postDoc.data().title,
+postTitle: String(postDoc.data().title || "").slice(0, 100),
 message: "a commenté ton post",
 link: "community.html"
 });
@@ -1679,7 +1682,7 @@ points: increment(10)
 });
 } catch(e) {}
 await sendNotification(postData.userId, "vote", {
-postTitle: postData.title,
+postTitle: String(postData.title || "").slice(0, 100),
 message: "a aimé ton post",
 link: "community.html"
 });
@@ -1740,10 +1743,11 @@ window.submitPost = async function() {
 if (!currentUser) {
 showToast(t("community.toast.loginToPublish")); return;
 }
-const title = document.getElementById("postTitle").value.trim();
-const content = document.getElementById("postContent").value.trim();
-const type = document.getElementById("postType").value;
-const tags = document.getElementById("postTags").value.split(",").map(t => t.trim()).filter(Boolean);
+const title = document.getElementById("postTitle").value.trim().slice(0, 150);
+const content = document.getElementById("postContent").value.trim().slice(0, 10000);
+let type = document.getElementById("postType").value;
+if (!["question", "tutorial", "discussion"].includes(type)) type = "question";
+const tags = document.getElementById("postTags").value.split(",").map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 10);
 const btn = document.getElementById("submitPostBtn");
 if (!title || !content) {
 showToast(t("community.toast.fillTitleContent")); return;
@@ -1763,11 +1767,11 @@ comments: 0,
 votedBy: [],
 createdAt: serverTimestamp()
 };
-if (selectedImgBase64) {
+if (selectedImgBase64 && CS.photo(selectedImgBase64, 1500000)) {
 postData.imageBase64 = selectedImgBase64;
 }
-if (selectedPdfBase64) {
-postData.pdfBase64 = selectedPdfBase64; postData.pdfName = selectedPdfName;
+if (selectedPdfBase64 && CS.pdf(selectedPdfBase64)) {
+postData.pdfBase64 = selectedPdfBase64; postData.pdfName = CS.fname(selectedPdfName);
 }
 await addDoc(collection(db, "posts"), postData);
 await updateDoc(doc(db, "users", currentUser.uid), {
