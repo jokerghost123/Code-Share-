@@ -53,7 +53,6 @@ padding-bottom: 96px;
 button { font-family: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 a { color: inherit; }
 
-/* ---------- Barre du haut (même structure que les autres pages) ---------- */
 nav {
 position: sticky; top: 0; z-index: 100;
 display: flex; align-items: center; justify-content: space-between;
@@ -84,7 +83,6 @@ border: 2px solid rgba(245,168,0,0.4); overflow: hidden; margin-left: 4px;
 }
 .nav-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 
-/* ---------- Titre ---------- */
 .page-title {
 position: relative; display: flex; align-items: center; gap: 12px;
 max-width: 680px; margin: 0 auto; padding: 18px 18px 14px;
@@ -96,7 +94,6 @@ max-width: 680px; margin: 0 auto; padding: 18px 18px 14px;
 
 .wrap { max-width: 680px; margin: 0 auto; padding: 14px 14px 0; }
 
-/* ---------- Zone d'écriture ---------- */
 .composer { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 12px; }
 .composer-row { display: flex; align-items: center; gap: 10px; }
 .avatar {
@@ -123,7 +120,6 @@ padding: 11px 14px; border-radius: 12px;
 .counter { display: none; text-align: right; font-size: 0.72rem; color: var(--gray); margin-top: 6px; }
 .counter.show { display: block; }
 
-/* ---------- Filtres ---------- */
 .chips { display: flex; gap: 10px; overflow-x: auto; padding: 14px 2px 6px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
@@ -136,7 +132,6 @@ background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--whit
 .focus-bar.show { display: flex; }
 .focus-bar button { color: var(--gold); font-weight: 700; }
 
-/* ---------- Publications ---------- */
 .post { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px; margin-top: 14px; }
 .post-head { display: flex; align-items: center; gap: 12px; }
 .post-head .meta { flex: 1; min-width: 0; }
@@ -162,7 +157,6 @@ background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--whit
 .act.on-like { color: var(--blue); }
 .act.on-save { color: var(--gold); }
 
-/* ---------- Commentaires ---------- */
 .cm-panel { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .cm-list { display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto; }
 .cm-item { display: flex; gap: 10px; }
@@ -184,7 +178,6 @@ background: var(--card); font-size: 0.88rem; font-weight: 600; color: var(--whit
 .spinner { width: 30px; height: 30px; border: 3px solid rgba(245,168,0,0.2); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 40px auto; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- Barre du bas (identique aux autres pages) ---------- */
 .bottom-bar {
 position: fixed; bottom: 0; left: 0; width: 100%; height: 72px;
 background: rgba(10,10,10,0.92); display: flex; justify-content: space-around; align-items: center; z-index: 999;
@@ -321,25 +314,24 @@ const db = getFirestore(app);
 
 const COL = "statusPosts";
 const MAX_TEXT = 500;
-const MAX_IMG_CHARS = 500000;   // doit rester sous la limite des règles Firestore (520000)
+const MAX_IMG_CHARS = 500000;   
 
 let currentUser = null;
 let myData = {};
-let items = [];                 // publications chargées
+let items = [];                 
 let filter = "all";
-let focusId = null;             // publication ouverte via un lien partagé
+let focusId = null;             
 let pendingImg = null;
 let savedIds = new Set();
-const userCache = new Map();    // uid -> infos publiques de l'auteur
-const openComments = new Set(); // publications dont les commentaires sont ouverts
-const cmUnsubs = new Map();     // id -> fonction pour arrêter l'écoute
-const cmHtml = new Map();       // id -> HTML de la liste de commentaires
+const userCache = new Map();    
+const openComments = new Set(); 
+const cmUnsubs = new Map();     
+const cmHtml = new Map();       
 let unsubFeed = null;
 
 const $ = id => document.getElementById(id);
 const toast = (m, type) => (window.showToast ? window.showToast(m, type) : alert(m));
 
-/* ===================== utilitaires ===================== */
 function timeAgo(date) {
 if (!date) return "À l'instant";
 const d = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -372,7 +364,6 @@ userCache.set(u, { name: "Membre", username: "", photo: "", role: "" });
 }));
 }
 
-/* ===================== connexion ===================== */
 onAuthStateChanged(auth, async user => {
 if (!user) { window.location.href = "login.html"; return; }
 currentUser = user;
@@ -401,10 +392,8 @@ if (s && /^[A-Za-z0-9_-]{1,128}$/.test(s)) focusId = s;
 startFeed();
 });
 
-/* ===================== fil d'actualité ===================== */
 function startFeed() {
 if (unsubFeed) unsubFeed();
-// Un seul champ trié : aucun index composé à créer dans Firestore
 const q = query(collection(db, COL), orderBy("createdAt", "desc"), limit(80));
 unsubFeed = onSnapshot(q, async snap => {
 items = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
@@ -466,7 +455,6 @@ return '<article class="post" data-id="' + CS.esc(p.id) + '">'
 function render() {
 $("focusBar").classList.toggle("show", !!focusId);
 const feed = $("feed");
-// on garde ce que la personne était en train d'écrire
 const drafts = {};
 feed.querySelectorAll(".post").forEach(el => {
 const inp = el.querySelector(".cm-input");
@@ -490,7 +478,6 @@ panel.querySelector(".cm-list").innerHTML = cmHtml.get(id) || '<div class="cm-em
 });
 }
 
-/* ===================== actions ===================== */
 $("feed").addEventListener("click", e => {
 const el = e.target.closest("[data-a]");
 if (!el) return;
@@ -588,7 +575,6 @@ toast("Publication supprimée", "success");
 }
 }
 
-/* ----- commentaires ----- */
 function toggleComments(id) {
 const post = $("feed").querySelector('.post[data-id="' + CSS.escape(id) + '"]');
 if (!post) return;
@@ -652,7 +638,6 @@ await updateDoc(doc(db, COL, id), { commentsCount: increment(-1) });
 } catch (e) { toast("Suppression impossible.", "error"); }
 }
 
-/* ===================== filtres ===================== */
 $("chips").addEventListener("click", e => {
 const c = e.target.closest(".chip"); if (!c) return;
 filter = c.dataset.f;
@@ -666,7 +651,6 @@ history.replaceState(null, "", "status.html");
 render();
 };
 
-/* ===================== écrire un statut ===================== */
 const fileInput = $("fileInput");
 $("pickBtn").onclick = () => fileInput.click();
 $("rmImg").onclick = () => { pendingImg = null; fileInput.value = ""; $("preview").style.display = "none"; };
@@ -677,7 +661,6 @@ $("counter").classList.toggle("show", n > MAX_TEXT - 100);
 $("counter").textContent = n + " / " + MAX_TEXT;
 });
 
-// L'image est réduite et recompressée dans le navigateur (ce qui élimine aussi tout contenu caché dans le fichier)
 function compressImage(file) {
 return new Promise((resolve, reject) => {
 if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { reject(new Error("Format non supporté (JPG, PNG ou WebP).")); return; }
